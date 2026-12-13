@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QuizQuest Kids">
+  <defs>
+    <linearGradient id="qq-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7c5cff" />
+      <stop offset="55%" stop-color="#5685ff" />
+      <stop offset="100%" stop-color="#3bc9ff" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#qq-tile)" />
+  <path
+    d="M 32.88 43.49 A 15 15 0 1 1 43.77 31.60"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 36 36 L 49 49"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 52 6 L 54.3 11.7 L 59 14 L 54.3 16.3 L 52 22 L 49.7 16.3 L 45 14 L 49.7 11.7 Z"
+    fill="#ffca4d"
+  />
+</svg>

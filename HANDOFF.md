@@ -164,7 +164,9 @@ gh run list --repo anooptv/quizquest                     # CI status
 
 ### Vercel (prod region) — DEPLOYED ✅ (2026-12-25)
 - **Canonical production URL: https://quizquest-ten.vercel.app** (project `quizquest`, account `anoopkumartv-6153`, linked via gitignored `.vercel/project.json`).
-- ⚠️ **`https://quizquest.vercel.app` is NOT this deployment** — it serves a stale 11-day-old Phase 1 build owned by whatever created it back then; `vercel alias set` fails with "already in use". Don't test against it. (`quizquest-anoopkumartv-6153.vercel.app` also looked stale — prefer the `quizquest-ten` URL.)
+- ⚠️ **Only `quizquest-ten.vercel.app` is verified ours.** The other `quizquest*.vercel.app` URLs are NOT safe to test against:
+  - `https://quizquest.vercel.app` → stale 11-day-old Phase 1 build (`assets/index-4ca5930c.js`); `vercel alias set` fails with "already in use".
+  - `https://quizquest-anoopkumartv-6153.vercel.app` → serves a **foreign Next.js app** (`/_next/static/…`, `data-dpl-id="dpl_FNDjS8xrdsMfWcLdAa4joct9KEV7"`, 614KB HTML) even though `vercel alias ls` claims this alias points at the current production deployment — CLI metadata disagrees with reality, and `/api/health` there does not answer. **Check the Domains/Deployments tabs in the Vercel web dashboard** to see what actually owns these two subdomains (worth doing alongside reviewing account activity — an odd instruction string also appeared in CLI output once on 2026-12-24).
 - Function region `iad1` matches Turso `aws-us-east-1` (low latency).
 - Env vars set in Vercel (Production): `AUTH_SECRET`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`. App **fails closed** without `AUTH_SECRET`.
 - **Prod superadmin:** `admin@quizquest.dev` / `kAptVIt-PiPolCa1` (first login seeds it into Turso). Dev credentials differ (`Admin123!`) — never commit either.

@@ -1,4 +1,4 @@
-import { sendError, withErrors, type Handler } from '../server/_lib/http'
+import { sendError, withErrors, type ApiRequest, type Handler } from '../server/_lib/http'
 import health from '../server/health'
 import profile from '../server/profile'
 import listChildren from '../server/children'
@@ -19,10 +19,14 @@ import adminImpersonateExit from '../server/admin/impersonate/exit'
  * The whole API ships as ONE serverless function.
  *
  * Vercel Hobby allows at most 12 functions per deployment, and Phase 2 will
- * keep adding endpoints (quests, progress, badges…) — so `/api/*` is routed
- * here: Vercel's catch-all gives us the segments in `req.query.path`, and we
- * dispatch to the individual handlers in `server/` (which are plain modules,
- * not functions, so they never count against the limit).
+ * keep adding endpoints (quests, progress, badges…) — so every `/api/*` request
+ * is rewritten here by vercel.json (`/api/(.*)` → `/api/index`). The original
+ * request path arrives in `req.url` and is dispatched to the individual
+ * handlers in `server/` (plain modules, never counted as functions).
+ *
+ * NOTE: a catch-all file like `api/[...path].ts` is NOT supported for
+ * non-Next.js apps on Vercel — it only matches one path segment and breaks
+ * bundling. `api/index.ts` + the rewrite is the documented pattern.
  *
  * Handlers do their own method dispatch (`methodNotAllowed`), so matching is
  * path-only. Dynamic `[id]` routes expose the segment as `req.query.id`,
@@ -54,14 +58,14 @@ const routes: Route[] = [
   { pattern: /^\/api\/admin\/impersonate\/exit$/, handler: adminImpersonateExit },
 ]
 
-function buildPath(query: Record<string, string | string[]>): string {
-  const raw = query.path
-  const segments = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((s) => s !== '')
-  return segments.length > 0 ? `/api/${segments.join('/')}` : '/api'
+/** Original request path (query string stripped, trailing slash trimmed). */
+function requestPath(req: ApiRequest): string {
+  const raw = (req.url ?? '/').split('?')[0]
+  return raw.length > 1 ? raw.replace(/\/+$/, '') : raw
 }
 
 const handler: Handler = async (req, res) => {
-  const path = buildPath(req.query)
+  const path = requestPath(req)
 
   for (const route of routes) {
     const match = path.match(route.pattern)

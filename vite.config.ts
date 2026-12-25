@@ -14,8 +14,8 @@ import { parseCookies, type ApiResponse, type Handler } from './server/_lib/http
 
 const apiRoot = fileURLToPath(new URL('./api', import.meta.url))
 
-/** The single catch-all serverless function — the exact file Vercel runs. */
-const apiEntry = path.join(apiRoot, '[...path].ts').replace(/\\/g, '/')
+/** The single API function — the exact file Vercel runs (see vercel.json rewrite). */
+const apiEntry = path.join(apiRoot, 'index.ts').replace(/\\/g, '/')
 
 function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve) => {
@@ -92,9 +92,6 @@ async function handleApiRequest(
   const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex)
   const search = queryIndex === -1 ? '' : url.slice(queryIndex + 1)
 
-  // Same shape Vercel gives `api/[...path].ts`: the segments after /api.
-  const segments = pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean)
-
   try {
     const module = (await server.ssrLoadModule(apiEntry)) as { default?: Handler }
     const handler = module.default
@@ -109,7 +106,6 @@ async function handleApiRequest(
       body: unknown
     }
     apiReq.query = Object.fromEntries(new URLSearchParams(search))
-    apiReq.query.path = segments
     apiReq.cookies = parseCookies(req.headers.cookie)
     apiReq.body = await readJsonBody(req)
 

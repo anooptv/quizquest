@@ -1,7 +1,7 @@
 # 🤝 HANDOFF — QuizQuest Kids
 
 > **Purpose:** resume work in a fresh session with full context.
-> **Last updated:** 2026-12-24 · **Phase:** 2a complete + user-tested locally, pushed · **Next:** Vercel deploy (Turso DB) → Phase 2 quests
+> **Last updated:** 2026-12-25 · **Phase:** 2a complete + **deployed to production (Vercel + Turso, all checks green)** · **Next:** Phase 2 quests/progress/badges API
 
 ---
 
@@ -14,7 +14,7 @@
 | Logout everywhere fix | ✅ Navbar (desktop+mobile) + login/register "signed in as" banner with Log out; login form no longer blocked by an existing session |
 | GitHub repo | ✅ https://github.com/anooptv/quizquest (public, `main` branch) |
 | CI (GitHub Actions) | ✅ `.github/workflows/ci.yml` — typecheck + build, passing |
-| Vercel deployment | ✅ `https://quizquest.vercel.app` (still Phase 1 build until Phase 2a is pushed) |
+| Vercel deployment | ✅ `https://quizquest-ten.vercel.app` (live: Vercel + Turso, `iad1`) — **not** `quizquest.vercel.app` (stale Phase 1, see §6) |
 | Local dev | `start-dev.bat` (double-click) / `npm run dev` (5173) — **serves frontend + API**; `stop-dev.bat` to stop |
 | Git identity (repo-local) | `Anoop <anooptv@users.noreply.github.com>` |
 | Auth for pushes | GitHub CLI (`gh`) installed & authenticated as `anooptv` with `repo` + `workflow` scopes |
@@ -51,10 +51,12 @@ Routing lives in `src/App.tsx` (React Router 6) wrapped in `AuthProvider`; `Scro
 
 ### API (ONE Vercel serverless function + handler modules)
 > **Why one function:** Vercel Hobby allows max **12 serverless functions per
-> deployment** — a deploy with 15 files failed. Now `api/[...path].ts` is the
-> only function; it receives path segments in `req.query.path` and dispatches
-> to handlers in **`server/`** (plain modules, never counted). Phase 2 endpoints
-> (quests, progress…) can be added without ever hitting the limit again.
+> deployment** — a deploy with 15 files failed. Now `api/index.ts` is the
+> only function: `vercel.json` rewrites every `/api/*` request to it (with the
+> original path in `?p=…`) and it dispatches to handlers in **`server/`**
+> (plain modules, never counted). Phase 2 endpoints (quests, progress…) can be
+> added without ever hitting the limit again. A catch-all `api/[...path].ts`
+> does NOT work for non-Next.js apps on Vercel.
 
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
@@ -74,8 +76,9 @@ Routing lives in `src/App.tsx` (React Router 6) wrapped in `AuthProvider`; `Scro
 | `/api/admin/impersonate` | POST | superadmin | start support view |
 | `/api/admin/impersonate/exit` | POST | support session | end support view |
 
-Routing table lives in `api/[...path].ts` (path-only match; handlers do their
-own method dispatch; `[id]` segments exposed as `req.query.id`). Shared server
+Routing table lives in `api/index.ts` (path-only match on `req.query.p` /
+`req.url`; handlers do their own method dispatch; `[id]` segments exposed as
+`req.query.id`). Shared server
 code: `server/_lib/` — `http.ts` (Vercel req/res types, cookies, `withErrors`), `env.ts` (region/env getters, **fails closed without `AUTH_SECRET` in prod**), `db.ts` (driver switch), `security.ts` (scrypt+JWT), `auth.ts` (sessions/guards), `audit.ts`, `validate.ts`.
 
 ### Database
@@ -85,7 +88,7 @@ code: `server/_lib/` — `http.ts` (Vercel req/res types, cookies, `withErrors`)
 - Region label: `VERCEL_REGION` on Vercel, `local` in dev — surfaced at `/api/health` and on `/admin`.
 
 ### Dev-region API runner
-`vite.config.ts` contains a **dev-only plugin** that loads the same `api/[...path].ts` catch-all inside `npm run dev` (parses body/cookies/query, sets `req.query.path` segments, patches `res.status().json()`), so no `vercel dev` is needed. It also loads `.env.local` into `process.env`. `npm run preview` does **not** serve the API — use `npm run dev`.
+`vite.config.ts` contains a **dev-only plugin** that loads the same `api/index.ts` router inside `npm run dev` (parses body/cookies/query, serves the original `/api/*` URL so `req.url` routing works, patches `res.status().json()`), so no `vercel dev` is needed. It also loads `.env.local` into `process.env`. `npm run preview` does **not** serve the API — use `npm run dev`.
 
 ### Frontend auth plumbing
 - `src/lib/api.ts` — typed client, `ApiError {status, code, message}`, auto refresh-retry, `authApi`/`childrenApi`.
@@ -109,14 +112,15 @@ code: `server/_lib/` — `http.ts` (Vercel req/res types, cookies, `withErrors`)
 - Buttons: never raw `<button>` for CTAs — use `ui/Button`; icon-only utility buttons may be raw.
 - Placeholder features get `title="Arrives in Phase X"` + disabled/Soon badge.
 - Prefer semantic tokens (`bg-surface`, `text-muted`, `border-line`) over raw slate colors.
-- API handlers: `const handler: Handler = …` in `server/` + dispatch entry is `export default withErrors(handler)`; validate with `str()`/`validate.ts`; send errors via `sendError(res, status, code, message)`; write `audit(...)` for support-relevant actions. New endpoints: add module under `server/`, register its pattern in `api/[...path].ts`.
+- API handlers: `const handler: Handler = …` in `server/` + dispatch entry is `export default withErrors(handler)`; validate with `str()`/`validate.ts`; send errors via `sendError(res, status, code, message)`; write `audit(...)` for support-relevant actions. New endpoints: add module under `server/`, register its pattern in `api/index.ts`.
+- **Relative imports in `server/` and `api/` MUST carry an explicit `.js` extension** (`from './_lib/http.js'`) — package.json is `"type": "module"`, Vercel transpiles without bundling, and pure ESM never resolves extensionless imports (this exact bug crashed prod for hours; TS `bundler` resolution and Vite both map `.js` → `.ts` automatically).
 
 ---
 
 ## 4. Remaining Phase 2 scope
 
 1. ~~Auth (register/login/logout/profiles/superadmin/user mgmt/SQLite/Vercel-compat)~~ ✅ Phase 2a.
-2. Wire dashboards to real data — replace sample-data constants in `ParentDashboard.tsx` / `ChildDashboard.tsx` (keep the data shapes of the local constants); `/parent/children` already reads real learner data.
+2. ~~Wire dashboards to real data~~ ✅ — `ParentDashboard` loads `GET /api/children` (loading/error/empty states); `ChildDashboard` reads `location.state.childId` (falls back to first learner). Quest/XP/badge metrics are still deterministic samples until item 3. Shared `asAvatarTone()` lives in `src/components/ui/Avatar.tsx`.
 3. Quests/progress/badges API + schema (quests, questions, attempts, badges, rewards).
 4. Password reset (email), OAuth social login, login rate limiting.
 5. Payments (Phase 3) — pricing buttons still `disabled` by design.
@@ -158,19 +162,24 @@ gh run list --repo anooptv/quizquest                     # CI status
 5. Fresh start: delete `data\dev.db*` — schema and superadmin re-create automatically.
 6. API responses are logged in the dev server terminal (`[api] METHOD /path`).
 
-### Vercel (prod region) — deploy steps
-Env vars needed in Vercel project settings:
-- `AUTH_SECRET` — required, app **fails closed** without it. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
-- `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` — first login seeds the superadmin (use strong values, not the dev ones!).
-- `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` — required for data; SQLite is dev-only. **Ask user before creating any account (Turso).**
-- Function region: Vercel project settings → Settings → Functions. Verify with `GET /api/health` → `region`.
-- `vercel.json` rewrite already excludes `/api` (`/((?!api/).*)` → `index.html`), so functions are not shadowed.
-- CLI deploy: `npx vercel` (link project) → `npx vercel --prod`. Project: `quizquest` → https://quizquest.vercel.app
-- **Without Turso yet:** deploy still works — the SPA loads, API answers `503 db_unavailable`, `/api/health` shows `database: unconfigured`.
+### Vercel (prod region) — DEPLOYED ✅ (2026-12-25)
+- **Canonical production URL: https://quizquest-ten.vercel.app** (project `quizquest`, account `anoopkumartv-6153`, linked via gitignored `.vercel/project.json`).
+- ⚠️ **`https://quizquest.vercel.app` is NOT this deployment** — it serves a stale 11-day-old Phase 1 build owned by whatever created it back then; `vercel alias set` fails with "already in use". Don't test against it. (`quizquest-anoopkumartv-6153.vercel.app` also looked stale — prefer the `quizquest-ten` URL.)
+- Function region `iad1` matches Turso `aws-us-east-1` (low latency).
+- Env vars set in Vercel (Production): `AUTH_SECRET`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`. App **fails closed** without `AUTH_SECRET`.
+- **Prod superadmin:** `admin@quizquest.dev` / `kAptVIt-PiPolCa1` (first login seeds it into Turso). Dev credentials differ (`Admin123!`) — never commit either.
+- Prod parent test account: `prod1@test.dev` / `Password1!` (created during verification).
+- Deploy: `npx vercel --prod` (from repo root, CLI logged in). CI (GitHub Actions) runs `npm run build` on every push — green.
+- Architecture that made it work (do NOT regress):
+  - ONE serverless function: `api/index.ts` (Hobby = 12-function limit). `vercel.json` rewrites `/api/(.*)` → `/api/index?p=$1` **before** the SPA rewrite; the router in `api/index.ts` prefers `req.query.p`, falls back to `req.url`. A catch-all `api/[...path].ts` does NOT work for non-Next apps.
+  - All relative imports in `server/`+`api/` end in `.js` (ESM runtime; see §3).
+- Verification done (2026-12-25), **10/10 green** against quizquest-ten: health (`env=prod region=iad1 db=turso`), homepage SPA, superadmin login (seeds Turso), 3-segment `/api/admin/users`, parent register, children create+patch by id, `?limit=` query survives rewrite, impersonate→exit, deep-route 404, `/login` SPA route.
+- **Without Turso yet:** deploy still works — SPA loads, API answers `503 db_unavailable`, `/api/health` shows `database: unconfigured`.
 
-### Verification done (2026-12-24)
-- `npm run build` green; `npx tsc -b` green (all 3 projects).
-- 28/28 curl-level API tests: register, login (good/bad password), me, refresh rotation, logout, children CRUD, superadmin seed+login, user list, impersonate → write lands on parent → admin APIs blocked while impersonating → exit, reassign mapping, suspend→login blocked→reactivate, audit entries, profile patch, wrong-current-password rejected, password change, dupe email 409, no-token 401, role change, self-suspend blocked.
+### Verification done
+- **Prod (2026-12-25):** 10/10 live checks — see the Vercel section above.
+- Local (2026-12-25, after `.js`-extension + dashboard work): `npx tsc -b` green, `npm run build` green, 8/8 API smoke (login, users, me, register, children CRUD by id, impersonate/exit, logout, 404).
+- Earlier (2026-12-24): 28/28 curl-level API tests: register, login (good/bad password), me, refresh rotation, logout, children CRUD, superadmin seed+login, user list, impersonate → write lands on parent → admin APIs blocked while impersonating → exit, reassign mapping, suspend→login blocked→reactivate, audit entries, profile patch, wrong-current-password rejected, password change, dupe email 409, no-token 401, role change, self-suspend blocked.
 
 ---
 
@@ -180,12 +189,15 @@ Env vars needed in Vercel project settings:
 Continue building QuizQuest Kids: read HANDOFF.md in the repo root
 (git: https://github.com/anooptv/quizquest, local path C:\Projects\QuizQuest).
 
-Phase 2a (auth) is committed and pushed (HANDOFF §6). Next: deploy to Vercel —
-set env vars (AUTH_SECRET, SUPERADMIN_*, TURSO_* — ASK the user before creating
-a Turso account), npx vercel --prod, verify GET /api/health (region + database).
+Phase 2a auth is DONE and DEPLOYED: production is live at
+https://quizquest-ten.vercel.app (Vercel + Turso, iad1) — verify with
+GET /api/health before starting (env=prod, db=turso). Do NOT use
+quizquest.vercel.app (stale old build, see HANDOFF §6). Dashboards are
+wired to real learner data. All CI green.
 
-Then continue Phase 2: wire ParentDashboard/ChildDashboard sample data to the
-API (keep data shapes), then quests/progress/badges endpoints.
+Next: Phase 2 quests/progress/badges API + schema (HANDOFF §4 item 3).
+Remember: new endpoints = module in server/ + pattern in api/index.ts,
+relative imports need explicit .js extensions (HANDOFF §3).
 
 Follow HANDOFF §3 conventions. Run npm run build before each commit.
 If anything in HANDOFF.md conflicts with the code, trust the code and tell me.

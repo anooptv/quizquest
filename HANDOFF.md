@@ -49,7 +49,13 @@ Routing lives in `src/App.tsx` (React Router 6) wrapped in `AuthProvider`; `Scro
 - **Password hashing:** scrypt (N=16384, r=8, p=1), constant-time compare; dummy verify for unknown emails.
 - **Audit trail:** `audit_log` table — logins, registrations, role/status/email changes, password resets, impersonation start/exit, learner create/update/delete/reassign. Shown on `/admin`.
 
-### API (Vercel serverless functions in `api/`)
+### API (ONE Vercel serverless function + handler modules)
+> **Why one function:** Vercel Hobby allows max **12 serverless functions per
+> deployment** — a deploy with 15 files failed. Now `api/[...path].ts` is the
+> only function; it receives path segments in `req.query.path` and dispatches
+> to handlers in **`server/`** (plain modules, never counted). Phase 2 endpoints
+> (quests, progress…) can be added without ever hitting the limit again.
+
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
 | `/api/health` | GET | — | environment, **region**, database mode |
@@ -68,7 +74,9 @@ Routing lives in `src/App.tsx` (React Router 6) wrapped in `AuthProvider`; `Scro
 | `/api/admin/impersonate` | POST | superadmin | start support view |
 | `/api/admin/impersonate/exit` | POST | support session | end support view |
 
-Shared server code: `api/_lib/` — `http.ts` (Vercel req/res types, cookies, `withErrors`), `env.ts` (region/env getters, **fails closed without `AUTH_SECRET` in prod**), `db.ts` (driver switch), `security.ts` (scrypt+JWT), `auth.ts` (sessions/guards), `audit.ts`, `validate.ts`.
+Routing table lives in `api/[...path].ts` (path-only match; handlers do their
+own method dispatch; `[id]` segments exposed as `req.query.id`). Shared server
+code: `server/_lib/` — `http.ts` (Vercel req/res types, cookies, `withErrors`), `env.ts` (region/env getters, **fails closed without `AUTH_SECRET` in prod**), `db.ts` (driver switch), `security.ts` (scrypt+JWT), `auth.ts` (sessions/guards), `audit.ts`, `validate.ts`.
 
 ### Database
 - **Dev region (local):** SQLite file `data/dev.db` (gitignored) via `better-sqlite3` (devDependency, loaded by variable-specifier dynamic import so it is never bundled for Vercel).
@@ -77,7 +85,7 @@ Shared server code: `api/_lib/` — `http.ts` (Vercel req/res types, cookies, `w
 - Region label: `VERCEL_REGION` on Vercel, `local` in dev — surfaced at `/api/health` and on `/admin`.
 
 ### Dev-region API runner
-`vite.config.ts` contains a **dev-only plugin** that executes the same `api/*.ts` handlers inside `npm run dev` (parses body/cookies/query, patches `res.status().json()`), so no `vercel dev` is needed. It also loads `.env.local` into `process.env`. `npm run preview` does **not** serve the API — use `npm run dev`.
+`vite.config.ts` contains a **dev-only plugin** that loads the same `api/[...path].ts` catch-all inside `npm run dev` (parses body/cookies/query, sets `req.query.path` segments, patches `res.status().json()`), so no `vercel dev` is needed. It also loads `.env.local` into `process.env`. `npm run preview` does **not** serve the API — use `npm run dev`.
 
 ### Frontend auth plumbing
 - `src/lib/api.ts` — typed client, `ApiError {status, code, message}`, auto refresh-retry, `authApi`/`childrenApi`.
@@ -101,7 +109,7 @@ Shared server code: `api/_lib/` — `http.ts` (Vercel req/res types, cookies, `w
 - Buttons: never raw `<button>` for CTAs — use `ui/Button`; icon-only utility buttons may be raw.
 - Placeholder features get `title="Arrives in Phase X"` + disabled/Soon badge.
 - Prefer semantic tokens (`bg-surface`, `text-muted`, `border-line`) over raw slate colors.
-- API handlers: `const handler: Handler = …` + `export default withErrors(handler)`; validate with `str()`/`validate.ts`; send errors via `sendError(res, status, code, message)`; write `audit(...)` for support-relevant actions.
+- API handlers: `const handler: Handler = …` in `server/` + dispatch entry is `export default withErrors(handler)`; validate with `str()`/`validate.ts`; send errors via `sendError(res, status, code, message)`; write `audit(...)` for support-relevant actions. New endpoints: add module under `server/`, register its pattern in `api/[...path].ts`.
 
 ---
 

@@ -34,3 +34,6 @@ data/
 
 # TypeScript
 *.local
+
+.vercel
+.env*

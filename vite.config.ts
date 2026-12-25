@@ -1,10 +1,9 @@
-import { existsSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { parseCookies, type ApiResponse, type Handler } from './api/_lib/http'
+import { parseCookies, type ApiResponse, type Handler } from './server/_lib/http'
 
 /**
  * Dev-region API runner: executes the Vercel serverless handlers in `api/`
@@ -15,29 +14,8 @@ import { parseCookies, type ApiResponse, type Handler } from './api/_lib/http'
 
 const apiRoot = fileURLToPath(new URL('./api', import.meta.url))
 
-interface HandlerMatch {
-  file: string
-  /** Set when the route matched an `[id]` dynamic segment. */
-  paramId?: string
-}
-
-function resolveHandler(pathname: string): HandlerMatch | null {
-  const rel = pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '')
-  if (!rel) return null
-  const segments = rel.split('/').filter(Boolean)
-  const candidates: HandlerMatch[] = [
-    { file: path.join(apiRoot, ...segments) + '.ts' },
-    {
-      file: path.join(apiRoot, ...segments.slice(0, -1), '[id].ts'),
-      paramId: segments[segments.length - 1],
-    },
-    { file: path.join(apiRoot, ...segments, 'index.ts') },
-  ]
-  for (const candidate of candidates) {
-    if (existsSync(candidate.file)) return candidate
-  }
-  return null
-}
+/** The single catch-all serverless function — the exact file Vercel runs. */
+const apiEntry = path.join(apiRoot, '[...path].ts').replace(/\\/g, '/')
 
 function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve) => {
@@ -114,14 +92,11 @@ async function handleApiRequest(
   const pathname = queryIndex === -1 ? url : url.slice(0, queryIndex)
   const search = queryIndex === -1 ? '' : url.slice(queryIndex + 1)
 
-  const match = resolveHandler(pathname)
-  if (!match) {
-    sendPlainError(res, 404, 'not_found', 'No such endpoint.')
-    return
-  }
+  // Same shape Vercel gives `api/[...path].ts`: the segments after /api.
+  const segments = pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean)
 
   try {
-    const module = (await server.ssrLoadModule(match.file.replace(/\\/g, '/'))) as { default?: Handler }
+    const module = (await server.ssrLoadModule(apiEntry)) as { default?: Handler }
     const handler = module.default
     if (typeof handler !== 'function') {
       sendPlainError(res, 500, 'bad_handler', 'Endpoint has no default export handler.')
@@ -134,7 +109,7 @@ async function handleApiRequest(
       body: unknown
     }
     apiReq.query = Object.fromEntries(new URLSearchParams(search))
-    if (match.paramId !== undefined) apiReq.query.id = match.paramId
+    apiReq.query.path = segments
     apiReq.cookies = parseCookies(req.headers.cookie)
     apiReq.body = await readJsonBody(req)
 

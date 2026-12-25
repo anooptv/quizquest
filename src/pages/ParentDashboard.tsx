@@ -11,6 +11,7 @@ import {
   BarChart3,
   Timer,
   Settings,
+  User,
 } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
 import Avatar from '@/components/ui/Avatar'
@@ -19,12 +20,14 @@ import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import ProgressBar from '@/components/ui/ProgressBar'
 import Notice from '@/components/ui/Notice'
+import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 const navItems: DashNavItem[] = [
-  { label: 'Overview', icon: BarChart3, active: true },
-  { label: 'My learners', icon: Users },
+  { label: 'Overview', icon: BarChart3, active: true, to: '/parent' },
+  { label: 'My learners', icon: Users, to: '/parent/children' },
   { label: 'Reports', icon: TrendingUp, comingSoon: true },
+  { label: 'Profile', icon: User, to: '/parent/profile' },
   { label: 'Time limits', icon: Timer, comingSoon: true },
   { label: 'Settings', icon: Settings, comingSoon: true },
 ]
@@ -115,12 +118,19 @@ const statTones = {
 } as const
 
 export default function ParentDashboard() {
+  const { user, impersonating } = useAuth()
+  const firstName = (user?.name ?? 'there').split(' ')[0]
+
   return (
     <DashboardShell
       items={navItems}
       title="Overview"
       subtitle="Your family’s learning at a glance"
-      user={{ name: 'Anoop Rivera', role: 'Parent account', tone: 'brand' }}
+      user={{
+        name: user?.name ?? 'Parent',
+        role: impersonating ? 'Support view · parent' : 'Parent account',
+        tone: 'brand',
+      }}
     >
       <div className="space-y-6">
         {/* ---------- Welcome banner ---------- */}
@@ -134,7 +144,7 @@ export default function ParentDashboard() {
                 Family plan · Beta preview
               </span>
               <h2 className="mt-3 font-display text-2xl font-semibold text-white sm:text-3xl">
-                Good afternoon, Anoop
+                Good afternoon, {firstName}
               </h2>
               <p className="mt-1.5 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
                 Aria is on a 7-day streak and Milo mastered a new science topic this week. Nice work,

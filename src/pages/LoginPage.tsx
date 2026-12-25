@@ -1,18 +1,26 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Github, Lock, Mail, Chrome, Apple } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, Apple, CircleAlert, Github, Lock, Mail, Chrome } from 'lucide-react'
 import AuthLayout from '@/components/layout/AuthLayout'
 import Button from '@/components/ui/Button'
-import { TextField, PasswordField } from '@/components/ui/Input'
-import Notice from '@/components/ui/Notice'
+import { PasswordField, TextField } from '@/components/ui/Input'
+import { ApiError } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 
 type Errors = { email?: string; password?: string }
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(true)
   const [errors, setErrors] = useState<Errors>({})
-  const [submitted, setSubmitted] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from
 
   const validate = (): boolean => {
     const next: Errors = {}
@@ -23,9 +31,24 @@ export default function LoginPage() {
     return Object.keys(next).length === 0
   }
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (validate()) setSubmitted(true)
+    setFormError(null)
+    if (!validate()) return
+
+    setBusy(true)
+    try {
+      const user = await login({ email: email.trim(), password, remember })
+      navigate(from || (user.role === 'superadmin' ? '/admin' : '/parent'), { replace: true })
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not reach the server. Check your connection and try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -49,28 +72,31 @@ export default function LoginPage() {
         </>
       }
     >
-      {/* Social sign-in (visual only in Phase 1) */}
+      {/* Social sign-in (OAuth arrives in a later phase) */}
       <div className="grid grid-cols-3 gap-3">
         <Button
           variant="secondary"
-          onClick={() => setSubmitted(true)}
-          aria-label="Continue with Google"
+          disabled
+          title="Google sign-in arrives in Phase 3"
+          aria-label="Continue with Google (coming soon)"
           className="px-0"
         >
           <Chrome className="h-5 w-5" aria-hidden />
         </Button>
         <Button
           variant="secondary"
-          onClick={() => setSubmitted(true)}
-          aria-label="Continue with Apple"
+          disabled
+          title="Apple sign-in arrives in Phase 3"
+          aria-label="Continue with Apple (coming soon)"
           className="px-0"
         >
           <Apple className="h-5 w-5" aria-hidden />
         </Button>
         <Button
           variant="secondary"
-          onClick={() => setSubmitted(true)}
-          aria-label="Continue with GitHub"
+          disabled
+          title="GitHub sign-in arrives in Phase 3"
+          aria-label="Continue with GitHub (coming soon)"
           className="px-0"
         >
           <Github className="h-5 w-5" aria-hidden />
@@ -109,7 +135,7 @@ export default function LoginPage() {
                   <span>Minimum 8 characters</span>
                   <button
                     type="button"
-                    title="Password reset arrives in Phase 2"
+                    title="Password reset arrives soon"
                     className="font-semibold text-brand-300 underline-offset-4 transition-colors hover:text-brand-200 hover:underline"
                   >
                     Forgot password?
@@ -123,45 +149,33 @@ export default function LoginPage() {
         <label className="flex cursor-pointer items-center gap-2.5 text-sm text-muted">
           <input
             type="checkbox"
-            defaultChecked
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
             className="h-4 w-4 rounded border-line bg-raised accent-brand-500"
           />
           Keep me signed in on this device
         </label>
 
-        <Button type="submit" size="lg" fullWidth>
-          Log in
-          <ArrowRight className="h-4 w-4" aria-hidden />
+        {formError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-danger-500/40 bg-danger-500/10 px-4 py-3 text-sm font-medium text-danger-300"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <Button type="submit" size="lg" fullWidth disabled={busy}>
+          {busy ? 'Signing in…' : 'Log in'}
+          {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
         </Button>
       </form>
 
-      {submitted && (
-        <Notice tone="brand" className="mt-6">
-          <strong className="font-bold">Phase 1 preview:</strong> authentication arrives in Phase&nbsp;2. For now,
-          explore the prototype directly:
-          <span className="mt-2.5 flex flex-wrap gap-2">
-            <Link
-              to="/parent"
-              className="rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-1.5 text-xs font-bold text-brand-200 transition-colors hover:bg-brand-500/20"
-            >
-              Parent dashboard →
-            </Link>
-            <Link
-              to="/child"
-              className="rounded-lg border border-mint-400/30 bg-mint-400/10 px-3 py-1.5 text-xs font-bold text-mint-200 transition-colors hover:bg-mint-400/20"
-            >
-              Child dashboard →
-            </Link>
-          </span>
-        </Notice>
-      )}
-
-      {!submitted && (
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-subtle">
-          <Lock className="h-3.5 w-3.5" aria-hidden />
-          Demo tip: any email + password opens the prototype
-        </p>
-      )}
+      <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        Learners don’t sign in — kids play from your family account
+      </p>
     </AuthLayout>
   )
 }

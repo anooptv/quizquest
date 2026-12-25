@@ -1,29 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Gamepad2, Lock, Mail, ShieldCheck, User, Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, CircleAlert, Lock, Mail, ShieldCheck, User } from 'lucide-react'
 import AuthLayout from '@/components/layout/AuthLayout'
 import Button from '@/components/ui/Button'
-import { TextField, PasswordField } from '@/components/ui/Input'
+import { PasswordField, TextField } from '@/components/ui/Input'
 import Notice from '@/components/ui/Notice'
+import { ApiError } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
-type Role = 'parent' | 'learner'
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'terms', string>>
-
-const roles: { id: Role; icon: typeof Users; title: string; description: string }[] = [
-  {
-    id: 'parent',
-    icon: Users,
-    title: 'I’m a parent',
-    description: 'Create the family account, add learners and control settings.',
-  },
-  {
-    id: 'learner',
-    icon: Gamepad2,
-    title: 'I’m a learner',
-    description: 'Join a family with a code from your parent (ages 6–14).',
-  },
-]
 
 /** Lightweight client-side strength signal (0–4). */
 function scorePassword(pw: string): number {
@@ -44,20 +30,23 @@ const strengthMeta = [
 ]
 
 export default function RegisterPage() {
-  const [role, setRole] = useState<Role>('parent')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [terms, setTerms] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
-  const [submitted, setSubmitted] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const { register } = useAuth()
+  const navigate = useNavigate()
 
   const strength = useMemo(() => scorePassword(password), [password])
   const meta = strengthMeta[strength]
 
   const validate = (): boolean => {
     const next: Errors = {}
-    if (!name.trim()) next.name = role === 'parent' ? 'Enter your full name.' : 'Pick a display name.'
+    if (!name.trim()) next.name = 'Enter your full name.'
     if (!email.trim()) next.email = 'Enter your email address.'
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'That email doesn’t look right.'
     if (!password) next.password = 'Choose a password.'
@@ -67,9 +56,30 @@ export default function RegisterPage() {
     return Object.keys(next).length === 0
   }
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (validate()) setSubmitted(true)
+    setFormError(null)
+    if (!validate()) return
+
+    setBusy(true)
+    try {
+      await register({ name: name.trim(), email: email.trim(), password })
+      navigate('/parent', { replace: true })
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'email_taken') {
+        setErrors((prev) => ({ ...prev, email: 'An account with that email already exists.' }))
+      } else if (err instanceof ApiError && err.code === 'reserved_email') {
+        setErrors((prev) => ({ ...prev, email: 'That email address is reserved.' }))
+      } else {
+        setFormError(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not reach the server. Check your connection and try again.',
+        )
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -104,56 +114,16 @@ export default function RegisterPage() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
-        {/* Role picker */}
-        <fieldset>
-          <legend className="mb-2.5 text-sm font-semibold text-fg">I am signing up as</legend>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {roles.map((option) => {
-              const selected = role === option.id
-              return (
-                <label
-                  key={option.id}
-                  className={cn(
-                    'relative flex cursor-pointer flex-col gap-1.5 rounded-xl border p-4 transition-all duration-200',
-                    selected
-                      ? 'border-brand-500/60 bg-brand-500/10 shadow-ring-soft'
-                      : 'border-line bg-raised hover:border-brand-500/30',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="role"
-                    value={option.id}
-                    checked={selected}
-                    onChange={() => setRole(option.id)}
-                    className="sr-only"
-                  />
-                  <span className="flex items-center justify-between">
-                    <option.icon
-                      className={cn('h-5 w-5', selected ? 'text-brand-300' : 'text-subtle')}
-                      aria-hidden
-                    />
-                    {selected && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-gradient text-white">
-                        <Check className="h-3 w-3" aria-hidden />
-                      </span>
-                    )}
-                  </span>
-                  <span className={cn('text-sm font-bold', selected ? 'text-fg' : 'text-muted')}>
-                    {option.title}
-                  </span>
-                  <span className="text-xs leading-relaxed text-subtle">{option.description}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
+        <Notice tone="info">
+          <strong className="font-bold">Kids don’t create accounts.</strong> You’ll add learner profiles
+          (avatar, name, grade) from your parent dashboard — learners never sign in.
+        </Notice>
 
         <TextField
-          label={role === 'parent' ? 'Full name' : 'Display name'}
+          label="Full name"
           type="text"
           autoComplete="name"
-          placeholder={role === 'parent' ? 'Alex Rivera' : 'Sky explorer'}
+          placeholder="Alex Rivera"
           value={name}
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
@@ -188,7 +158,7 @@ export default function RegisterPage() {
                   <span
                     key={i}
                     className={cn(
-                      'h-1.5 flex-1 rounded-full transition-colors duration-300',
+                      'h-1.5 flex-1 rounded-full transition-colors duration-200',
                       i < strength ? meta.bar : 'bg-raised',
                     )}
                   />
@@ -229,39 +199,26 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <Button type="submit" size="lg" fullWidth>
-          Create free account
-          <ArrowRight className="h-4 w-4" aria-hidden />
+        {formError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-danger-500/40 bg-danger-500/10 px-4 py-3 text-sm font-medium text-danger-300"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <Button type="submit" size="lg" fullWidth disabled={busy}>
+          {busy ? 'Creating your account…' : 'Create free account'}
+          {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
         </Button>
       </form>
 
-      {submitted && (
-        <Notice tone="success" className="mt-6">
-          <strong className="font-bold">You’re all set for the preview!</strong> Registration goes live in
-          Phase&nbsp;2. Meanwhile, jump straight into the prototype:
-          <span className="mt-2.5 flex flex-wrap gap-2">
-            <Link
-              to="/parent"
-              className="rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-1.5 text-xs font-bold text-brand-200 transition-colors hover:bg-brand-500/20"
-            >
-              Parent dashboard →
-            </Link>
-            <Link
-              to="/child"
-              className="rounded-lg border border-mint-400/30 bg-mint-400/10 px-3 py-1.5 text-xs font-bold text-mint-200 transition-colors hover:bg-mint-400/20"
-            >
-              Child dashboard →
-            </Link>
-          </span>
-        </Notice>
-      )}
-
-      {!submitted && (
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-subtle">
-          <Lock className="h-3.5 w-3.5" aria-hidden />
-          Nothing is stored yet — this is a Phase 1 UI prototype
-        </p>
-      )}
+      <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        Passwords are hashed — your family’s data stays yours
+      </p>
     </AuthLayout>
   )
 }

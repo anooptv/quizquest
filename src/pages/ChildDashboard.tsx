@@ -89,12 +89,14 @@ const questTones = {
 } as const
 
 export default function ChildDashboard() {
+  // The child UI is a preview: learners never authenticate — parents (or a
+  // superadmin in a support view) open it from their own account.
   return (
     <DashboardShell
       items={navItems}
       title="Quest board"
       subtitle="Pick a quest and keep your streak alive"
-      user={{ name: 'Aria R.', role: 'Learner · Level 12', tone: 'rose' }}
+      user={{ name: 'Aria R.', role: 'Learner preview · no login', tone: 'rose' }}
     >
       <div className="space-y-6">
         {/* ---------- Greeting / XP hero ---------- */}

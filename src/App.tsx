@@ -1,11 +1,17 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import MarketingLayout from '@/components/layout/MarketingLayout'
+import { GuestOnly, RequireAuth } from '@/components/AuthGuard'
+import { AuthProvider } from '@/lib/auth'
 import LandingPage from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import RegisterPage from '@/pages/RegisterPage'
 import ParentDashboard from '@/pages/ParentDashboard'
 import ChildDashboard from '@/pages/ChildDashboard'
+import ChildrenPage from '@/pages/ChildrenPage'
+import ProfilePage from '@/pages/ProfilePage'
+import AdminUsersPage from '@/pages/AdminUsersPage'
+import AdminChildrenPage from '@/pages/AdminChildrenPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 
 /**
@@ -38,7 +44,7 @@ function ScrollManager() {
 
 export default function App() {
   return (
-    <>
+    <AuthProvider>
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -50,12 +56,75 @@ export default function App() {
         <Route element={<MarketingLayout />}>
           <Route path="/" element={<LandingPage />} />
         </Route>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/parent" element={<ParentDashboard />} />
-        <Route path="/child" element={<ChildDashboard />} />
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <LoginPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <GuestOnly>
+              <RegisterPage />
+            </GuestOnly>
+          }
+        />
+        {/* Parents (and superadmins) */}
+        <Route
+          path="/parent"
+          element={
+            <RequireAuth>
+              <ParentDashboard />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/parent/children"
+          element={
+            <RequireAuth>
+              <ChildrenPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/parent/profile"
+          element={
+            <RequireAuth>
+              <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        {/* Child UI preview — never has its own login; parents/admins can look. */}
+        <Route
+          path="/child"
+          element={
+            <RequireAuth>
+              <ChildDashboard />
+            </RequireAuth>
+          }
+        />
+        {/* Superadmin */}
+        <Route
+          path="/admin"
+          element={
+            <RequireAuth superadminOnly>
+              <AdminUsersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/children"
+          element={
+            <RequireAuth superadminOnly>
+              <AdminChildrenPage />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </>
+    </AuthProvider>
   )
 }

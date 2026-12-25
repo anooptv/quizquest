@@ -1,8 +1,9 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Menu, X, Sparkles } from 'lucide-react'
+import { LayoutDashboard, LogOut, Menu, X, Sparkles } from 'lucide-react'
 import Logo from '@/components/Logo'
 import Button from '@/components/ui/Button'
+import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -23,7 +24,15 @@ export default function Navbar() {
   const { pathname } = useLocation()
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
+  const { user, logout } = useAuth()
   const onLanding = pathname === '/'
+
+  const dashboard = user?.role === 'superadmin' ? '/admin' : '/parent'
+  const onLogout = async () => {
+    await logout()
+    setOpen(false)
+    // Stay on the landing page — the buttons flip back to "Log in".
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
@@ -80,13 +89,28 @@ export default function Navbar() {
 
         {/* Desktop actions */}
         <div className="hidden items-center gap-2 lg:flex">
-          <Button to="/login" variant="ghost" size="md">
-            Log in
-          </Button>
-          <Button to="/register" variant="primary" size="md">
-            <Sparkles className="h-4 w-4" aria-hidden />
-            Start free
-          </Button>
+          {user ? (
+            <>
+              <Button to={dashboard} variant="ghost" size="md">
+                <LayoutDashboard className="h-4 w-4" aria-hidden />
+                Dashboard
+              </Button>
+              <Button variant="secondary" size="md" onClick={onLogout}>
+                <LogOut className="h-4 w-4" aria-hidden />
+                Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button to="/login" variant="ghost" size="md">
+                Log in
+              </Button>
+              <Button to="/register" variant="primary" size="md">
+                <Sparkles className="h-4 w-4" aria-hidden />
+                Start free
+              </Button>
+            </>
+          )}
         </div>
 
         {/* Mobile toggle */}
@@ -127,12 +151,27 @@ export default function Navbar() {
             ))}
           </ul>
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
-            <Button to="/login" variant="secondary" size="md" fullWidth>
-              Log in
-            </Button>
-            <Button to="/register" variant="primary" size="md" fullWidth>
-              Start free
-            </Button>
+            {user ? (
+              <>
+                <Button to={dashboard} variant="secondary" size="md" fullWidth>
+                  <LayoutDashboard className="h-4 w-4" aria-hidden />
+                  Dashboard
+                </Button>
+                <Button variant="primary" size="md" fullWidth onClick={onLogout}>
+                  <LogOut className="h-4 w-4" aria-hidden />
+                  Log out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button to="/login" variant="secondary" size="md" fullWidth>
+                  Log in
+                </Button>
+                <Button to="/register" variant="primary" size="md" fullWidth>
+                  Start free
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

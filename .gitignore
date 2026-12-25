@@ -26,6 +26,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Local database (dev region)
+data/
+
 # Vercel
 .vercel/
 

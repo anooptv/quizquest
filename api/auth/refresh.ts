@@ -1,0 +1,15 @@
+import { rotateSession } from '../_lib/auth'
+import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
+
+/** POST /api/auth/refresh — rotates the refresh cookie into a new access token. */
+const handler: Handler = async (req, res) => {
+  if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
+
+  const session = await rotateSession(req, res)
+  if (!session) {
+    return sendError(res, 401, 'invalid_session', 'Your session expired. Sign in again.')
+  }
+  sendJson(res, 200, session)
+}
+
+export default withErrors(handler)

@@ -1,5 +1,5 @@
-import { requireUser, toPublicUser } from '../_lib/auth'
-import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http'
+import { requireUser, toPublicUser } from '../_lib/auth.js'
+import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http.js'
 
 /** GET /api/auth/me — current user + impersonation state. */
 const handler: Handler = async (req, res) => {

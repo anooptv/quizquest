@@ -1,6 +1,6 @@
-import { requireSuperadmin, toPublicUser, type UserRow } from '../_lib/auth'
-import { getDb } from '../_lib/db'
-import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http'
+import { requireSuperadmin, toPublicUser, type UserRow } from '../_lib/auth.js'
+import { getDb } from '../_lib/db.js'
+import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http.js'
 
 export interface AdminUserRow extends UserRow {
   children_count: number

@@ -1,6 +1,6 @@
-import { audit } from '../../_lib/audit'
-import { issueSession, requireUser, revokeCurrentSession } from '../../_lib/auth'
-import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../../_lib/http'
+import { audit } from '../../_lib/audit.js'
+import { issueSession, requireUser, revokeCurrentSession } from '../../_lib/auth.js'
+import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../../_lib/http.js'
 
 /** POST /api/admin/impersonate/exit — end a support session, back to the admin. */
 const handler: Handler = async (req, res) => {

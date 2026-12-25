@@ -1,5 +1,5 @@
-import { rotateSession } from '../_lib/auth'
-import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
+import { rotateSession } from '../_lib/auth.js'
+import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http.js'
 
 /** POST /api/auth/refresh — rotates the refresh cookie into a new access token. */
 const handler: Handler = async (req, res) => {

@@ -1,8 +1,8 @@
-import { audit } from './_lib/audit'
-import { requireUser } from './_lib/auth'
-import { getDb } from './_lib/db'
-import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from './_lib/http'
-import { str } from './_lib/validate'
+import { audit } from './_lib/audit.js'
+import { requireUser } from './_lib/auth.js'
+import { getDb } from './_lib/db.js'
+import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from './_lib/http.js'
+import { str } from './_lib/validate.js'
 
 export interface ChildRow {
   id: number

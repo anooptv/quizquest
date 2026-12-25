@@ -1,4 +1,4 @@
-import { getDb } from './db'
+import { getDb } from './db.js'
 
 /** Best-effort audit trail for support/debugging — never breaks the main flow. */
 export async function audit(

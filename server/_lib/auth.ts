@@ -4,9 +4,9 @@ import {
   setCookie,
   type ApiRequest,
   type ApiResponse,
-} from './http'
-import { env } from './env'
-import { getDb } from './db'
+} from './http.js'
+import { env } from './env.js'
+import { getDb } from './db.js'
 import {
   REFRESH_COOKIE,
   REFRESH_TTL_DAYS,
@@ -17,7 +17,7 @@ import {
   verifyAccessToken,
   type AccessClaims,
   type Role,
-} from './security'
+} from './security.js'
 
 /* ---------------------------------- types ---------------------------------- */
 

@@ -1,9 +1,9 @@
-import { audit } from '../_lib/audit'
-import { findUserById, requireUser } from '../_lib/auth'
-import { getDb, type SqlParam } from '../_lib/db'
-import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
-import { str } from '../_lib/validate'
-import type { ChildRow } from '../children'
+import { audit } from '../_lib/audit.js'
+import { findUserById, requireUser } from '../_lib/auth.js'
+import { getDb, type SqlParam } from '../_lib/db.js'
+import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http.js'
+import { str } from '../_lib/validate.js'
+import type { ChildRow } from '../children.js'
 
 const COLORS = ['brand', 'gold', 'mint', 'sky', 'rose']
 

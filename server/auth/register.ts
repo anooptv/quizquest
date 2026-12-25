@@ -1,16 +1,16 @@
-import { audit } from '../_lib/audit'
+import { audit } from '../_lib/audit.js'
 import {
   ensureSuperadminSeed,
   findUserByEmail,
   findUserById,
   issueSession,
   toPublicUser,
-} from '../_lib/auth'
-import { getDb } from '../_lib/db'
-import { env } from '../_lib/env'
-import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
-import { hashPassword } from '../_lib/security'
-import { EMAIL_RE, isValidName, isValidPassword, str } from '../_lib/validate'
+} from '../_lib/auth.js'
+import { getDb } from '../_lib/db.js'
+import { env } from '../_lib/env.js'
+import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http.js'
+import { hashPassword } from '../_lib/security.js'
+import { EMAIL_RE, isValidName, isValidPassword, str } from '../_lib/validate.js'
 
 /** POST /api/auth/register — creates a parent account (children never sign up). */
 const handler: Handler = async (req, res) => {

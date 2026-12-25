@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { createClient, type Client } from '@libsql/client'
-import { env } from './env'
+import { env } from './env.js'
 
 export type SqlParam = string | number | null
 

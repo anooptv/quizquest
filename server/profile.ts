@@ -1,7 +1,7 @@
-import { audit } from './_lib/audit'
-import { findUserByEmail, requireUser, revokeUserSessions, toPublicUser } from './_lib/auth'
-import { getDb } from './_lib/db'
-import { REFRESH_COOKIE, hashPassword, hashRefreshToken, verifyPassword } from './_lib/security'
+import { audit } from './_lib/audit.js'
+import { findUserByEmail, requireUser, revokeUserSessions, toPublicUser } from './_lib/auth.js'
+import { getDb } from './_lib/db.js'
+import { REFRESH_COOKIE, hashPassword, hashRefreshToken, verifyPassword } from './_lib/security.js'
 import {
   getJson,
   methodNotAllowed,
@@ -10,8 +10,8 @@ import {
   withErrors,
   type ApiRequest,
   type Handler,
-} from './_lib/http'
-import { EMAIL_RE, isValidName, isValidPassword, str } from './_lib/validate'
+} from './_lib/http.js'
+import { EMAIL_RE, isValidName, isValidPassword, str } from './_lib/validate.js'
 
 async function currentSessionTokenId(req: ApiRequest): Promise<number | undefined> {
   const raw = req.cookies[REFRESH_COOKIE]

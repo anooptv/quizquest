@@ -1,9 +1,9 @@
-import { audit } from '../../_lib/audit'
-import { findUserByEmail, findUserById, requireSuperadmin, revokeUserSessions, toPublicUser } from '../../_lib/auth'
-import { getDb } from '../../_lib/db'
-import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../../_lib/http'
-import { hashPassword, type Role } from '../../_lib/security'
-import { EMAIL_RE, isValidName, isValidPassword, str } from '../../_lib/validate'
+import { audit } from '../../_lib/audit.js'
+import { findUserByEmail, findUserById, requireSuperadmin, revokeUserSessions, toPublicUser } from '../../_lib/auth.js'
+import { getDb } from '../../_lib/db.js'
+import { methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../../_lib/http.js'
+import { hashPassword, type Role } from '../../_lib/security.js'
+import { EMAIL_RE, isValidName, isValidPassword, str } from '../../_lib/validate.js'
 
 function parseId(raw: string | string[] | undefined): number | null {
   const value = Array.isArray(raw) ? raw[0] : raw

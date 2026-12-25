@@ -1,12 +1,12 @@
-import { audit } from '../_lib/audit'
+import { audit } from '../_lib/audit.js'
 import {
   findUserById,
   issueSession,
   requireSuperadmin,
   revokeCurrentSession,
-} from '../_lib/auth'
-import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
-import { str } from '../_lib/validate'
+} from '../_lib/auth.js'
+import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http.js'
+import { str } from '../_lib/validate.js'
 
 /**
  * POST /api/admin/impersonate — "view as" a parent for support/testing.

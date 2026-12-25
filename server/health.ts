@@ -1,6 +1,6 @@
-import { DbUnavailableError, getDb } from './_lib/db'
-import { env } from './_lib/env'
-import { methodNotAllowed, sendJson, type Handler, withErrors } from './_lib/http'
+import { DbUnavailableError, getDb } from './_lib/db.js'
+import { env } from './_lib/env.js'
+import { methodNotAllowed, sendJson, type Handler, withErrors } from './_lib/http.js'
 
 /** Deployment diagnostics: which region and database this instance runs on. */
 const handler: Handler = async (req, res) => {

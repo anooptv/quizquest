@@ -1,8 +1,8 @@
-import { audit } from '../_lib/audit'
-import { ensureSuperadminSeed, findUserByEmail, issueSession } from '../_lib/auth'
-import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http'
-import { verifyPassword, verifyPasswordDummy } from '../_lib/security'
-import { EMAIL_RE, str } from '../_lib/validate'
+import { audit } from '../_lib/audit.js'
+import { ensureSuperadminSeed, findUserByEmail, issueSession } from '../_lib/auth.js'
+import { getJson, methodNotAllowed, sendError, sendJson, type Handler, withErrors } from '../_lib/http.js'
+import { verifyPassword, verifyPasswordDummy } from '../_lib/security.js'
+import { EMAIL_RE, str } from '../_lib/validate.js'
 
 /** POST /api/auth/login — parent or superadmin. Children never log in. */
 const handler: Handler = async (req, res) => {

@@ -1,19 +1,19 @@
-import { sendError, withErrors, type ApiRequest, type Handler } from '../server/_lib/http'
-import health from '../server/health'
-import profile from '../server/profile'
-import listChildren from '../server/children'
-import childById from '../server/children/[id]'
-import register from '../server/auth/register'
-import login from '../server/auth/login'
-import logout from '../server/auth/logout'
-import refresh from '../server/auth/refresh'
-import me from '../server/auth/me'
-import adminUsers from '../server/admin/users'
-import adminUserById from '../server/admin/users/[id]'
-import adminChildren from '../server/admin/children'
-import adminAudit from '../server/admin/audit'
-import adminImpersonate from '../server/admin/impersonate'
-import adminImpersonateExit from '../server/admin/impersonate/exit'
+import { sendError, withErrors, type ApiRequest, type Handler } from '../server/_lib/http.js'
+import health from '../server/health.js'
+import profile from '../server/profile.js'
+import listChildren from '../server/children.js'
+import childById from '../server/children/[id].js'
+import register from '../server/auth/register.js'
+import login from '../server/auth/login.js'
+import logout from '../server/auth/logout.js'
+import refresh from '../server/auth/refresh.js'
+import me from '../server/auth/me.js'
+import adminUsers from '../server/admin/users.js'
+import adminUserById from '../server/admin/users/[id].js'
+import adminChildren from '../server/admin/children.js'
+import adminAudit from '../server/admin/audit.js'
+import adminImpersonate from '../server/admin/impersonate.js'
+import adminImpersonateExit from '../server/admin/impersonate/exit.js'
 
 /**
  * The whole API ships as ONE serverless function.
@@ -58,8 +58,18 @@ const routes: Route[] = [
   { pattern: /^\/api\/admin\/impersonate\/exit$/, handler: adminImpersonateExit },
 ]
 
-/** Original request path (query string stripped, trailing slash trimmed). */
+/**
+ * Original request path (query string stripped, trailing slash trimmed).
+ *
+ * The vercel.json rewrite passes the path tail explicitly as `?p=…` so the
+ * router works whether or not the platform rewrites `req.url`; locally the dev
+ * plugin serves the original URL directly and never sets `p`.
+ */
 function requestPath(req: ApiRequest): string {
+  const p = req.query?.p
+  const tail = Array.isArray(p) ? p[0] : p
+  if (typeof tail === 'string' && tail.length > 0) return `/api/${tail.replace(/\/+$/, '')}`
+
   const raw = (req.url ?? '/').split('?')[0]
   return raw.length > 1 ? raw.replace(/\/+$/, '') : raw
 }

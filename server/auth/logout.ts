@@ -1,5 +1,5 @@
-import { revokeCurrentSession } from '../_lib/auth'
-import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http'
+import { revokeCurrentSession } from '../_lib/auth.js'
+import { methodNotAllowed, sendJson, type Handler, withErrors } from '../_lib/http.js'
 
 /** POST /api/auth/logout — revokes the refresh token and clears the cookie. */
 const handler: Handler = async (req, res) => {

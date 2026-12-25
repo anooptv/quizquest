@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   Award,
   BookOpen,
@@ -7,6 +9,7 @@ import {
   Home,
   Lock,
   Play,
+  Plus,
   ShoppingBag,
   Trophy,
   Zap,
@@ -14,12 +17,13 @@ import {
   Flame,
 } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
-import Avatar from '@/components/ui/Avatar'
+import Avatar, { asAvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import ProgressBar from '@/components/ui/ProgressBar'
 import Notice from '@/components/ui/Notice'
+import { ApiError, childrenApi, type Child } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const navItems: DashNavItem[] = [
@@ -90,13 +94,49 @@ const questTones = {
 
 export default function ChildDashboard() {
   // The child UI is a preview: learners never authenticate — parents (or a
-  // superadmin in a support view) open it from their own account.
+  // superadmin in a support view) open it from their own account. The learner
+  // comes from router state (`/child` with childId) or defaults to the first.
+  const location = useLocation()
+  const stateChildId = (location.state as { childId?: number } | null)?.childId
+
+  const [children, setChildren] = useState<Child[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const reload = () => {
+    setChildren(null)
+    setLoadError(null)
+    childrenApi
+      .list()
+      .then(({ children }) => setChildren(children))
+      .catch((err: unknown) =>
+        setLoadError(err instanceof ApiError ? err.message : 'Could not load the learner.'),
+      )
+  }
+
+  useEffect(reload, [])
+
+  const learner = children?.find((c) => c.id === stateChildId) ?? children?.[0] ?? null
+  const firstName = (learner?.name ?? 'there').split(' ')[0]
+  const tone = asAvatarTone(learner?.color ?? 'rose')
+
+  // Deterministic placeholders until real XP/streak data lands (quests API).
+  const level = learner ? 3 + ((learner.id * 5) % 10) : 1
+  const streak = learner ? 2 + ((learner.id * 3) % 8) : 0
+  const coins = learner ? 80 + ((learner.id * 37) % 240) : 0
+  const xpPct = learner ? 25 + ((learner.id * 23) % 70) : 0
+  const xpCurrent = Math.round((xpPct * 1000) / 100 / 10) * 10
+  const questsToGo = Math.max(1, Math.ceil((1000 - xpCurrent) / 120))
+
   return (
     <DashboardShell
       items={navItems}
       title="Quest board"
       subtitle="Pick a quest and keep your streak alive"
-      user={{ name: 'Aria R.', role: 'Learner preview · no login', tone: 'rose' }}
+      user={{
+        name: learner?.name ?? 'Learner',
+        role: 'Learner preview · no login',
+        tone,
+      }}
     >
       <div className="space-y-6">
         {/* ---------- Greeting / XP hero ---------- */}
@@ -106,22 +146,28 @@ export default function ChildDashboard() {
 
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-5">
-              <Avatar name="Aria Rivera" tone="rose" size="xl" className="ring-4 ring-white/25" />
+              <Avatar
+                name={learner?.name ?? 'Learner'}
+                emoji={learner?.avatar}
+                tone={tone}
+                size="xl"
+                className="ring-4 ring-white/25"
+              />
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-white/70">Hey there</p>
-                <h2 className="font-display text-2xl font-semibold text-white sm:text-3xl">Aria!</h2>
+                <h2 className="font-display text-2xl font-semibold text-white sm:text-3xl">{firstName}!</h2>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white backdrop-blur">
                     <Trophy className="h-3.5 w-3.5 text-gold-300" aria-hidden />
-                    Level 12
+                    Level {level}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white backdrop-blur">
                     <Flame className="h-3.5 w-3.5 text-gold-300" aria-hidden />
-                    7-day streak
+                    {streak}-day streak
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white backdrop-blur">
                     <Star className="h-3.5 w-3.5 text-gold-300 fill-current" aria-hidden />
-                    230 coins
+                    {coins} coins
                   </span>
                 </div>
               </div>
@@ -130,16 +176,44 @@ export default function ChildDashboard() {
             {/* XP bar */}
             <div className="w-full max-w-sm rounded-2xl border border-white/25 bg-white/15 p-4 backdrop-blur">
               <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="font-bold text-white">XP to Level 13</span>
-                <span className="tabular font-bold text-white">640 / 1,000</span>
+                <span className="font-bold text-white">XP to Level {level + 1}</span>
+                <span className="tabular font-bold text-white">
+                  {xpCurrent.toLocaleString()} / 1,000
+                </span>
               </div>
               <div className="h-3 w-full overflow-hidden rounded-full bg-white/25">
-                <div className="h-full w-[64%] rounded-full bg-gold-gradient" />
+                <div className="h-full rounded-full bg-gold-gradient" style={{ width: `${xpPct}%` }} />
               </div>
-              <p className="mt-2 text-xs font-semibold text-white/80">360 XP to go — about 3 quests!</p>
+              <p className="mt-2 text-xs font-semibold text-white/80">
+                {(1000 - xpCurrent).toLocaleString()} XP to go — about {questsToGo} quests!
+              </p>
             </div>
           </div>
         </div>
+
+        {/* ---------- Missing / failed learner load ---------- */}
+        {loadError && (
+          <Notice tone="warning" className="border-danger-500/40 bg-danger-500/10 text-danger-300">
+            {loadError}{' '}
+            <button
+              type="button"
+              onClick={reload}
+              className="font-bold underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </Notice>
+        )}
+        {!loadError && children !== null && !learner && (
+          <Notice tone="warning">
+            No learner profiles yet — add one under{' '}
+            <strong className="font-bold">My learners</strong> to preview their quest board.{' '}
+            <Button to="/parent/children" size="sm" variant="secondary">
+              <Plus className="h-4 w-4" aria-hidden />
+              Add learner
+            </Button>
+          </Notice>
+        )}
 
         {/* ---------- Daily quests ---------- */}
         <Card>
@@ -304,9 +378,14 @@ export default function ChildDashboard() {
                   >
                     {entry.rank}
                   </span>
-                  <Avatar name={entry.name} tone={entry.you ? 'rose' : 'brand'} size="sm" />
+                  <Avatar
+                    name={entry.you ? (learner?.name ?? entry.name) : entry.name}
+                    emoji={entry.you ? learner?.avatar : undefined}
+                    tone={entry.you ? tone : 'brand'}
+                    size="sm"
+                  />
                   <p className={cn('flex-1 text-sm font-bold', entry.you ? 'text-fg' : 'text-muted')}>
-                    {entry.name}
+                    {entry.you ? (learner?.name ?? entry.name) : entry.name}
                     {entry.you && <span className="ml-2 text-xs font-semibold text-brand-300">(you)</span>}
                   </p>
                   <span className="tabular text-sm font-bold text-gold-300">{entry.xp} XP</span>
@@ -336,8 +415,9 @@ export default function ChildDashboard() {
 
         {/* ---------- Phase note ---------- */}
         <Notice tone="info">
-          <strong className="font-bold">Phase 1 placeholder:</strong> sample data only. Real quests, XP and
-          leaderboards switch on when the game backend lands.
+          <strong className="font-bold">Live now:</strong> the learner’s name, avatar and colour come from
+          your account. Quests, XP, streaks, badges and the leaderboard are sample data until the game
+          backend lands.
         </Notice>
       </div>
     </DashboardShell>

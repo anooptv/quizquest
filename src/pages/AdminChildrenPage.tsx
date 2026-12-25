@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRightLeft, Search, ShieldCheck, Users } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
-import Avatar, { type AvatarTone } from '@/components/ui/Avatar'
+import Avatar, { asAvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
@@ -17,11 +17,6 @@ const navItems: DashNavItem[] = [
   { label: 'Users & security', icon: ShieldCheck, to: '/admin' },
   { label: 'Learners & mapping', icon: Users, active: true, to: '/admin/children' },
 ]
-
-function asTone(color: string): AvatarTone {
-  const tones: AvatarTone[] = ['brand', 'gold', 'mint', 'sky', 'rose']
-  return tones.includes(color as AvatarTone) ? (color as AvatarTone) : 'brand'
-}
 
 export default function AdminChildrenPage() {
   const { user } = useAuth()
@@ -174,7 +169,7 @@ export default function AdminChildrenPage() {
                           <Avatar
                             name={child.name}
                             emoji={child.avatar}
-                            tone={asTone(child.color)}
+                            tone={asAvatarTone(child.color)}
                             size="md"
                           />
                           <div className="min-w-0">

@@ -35,6 +35,11 @@ interface AvatarProps {
   emoji?: string
 }
 
+/** Maps a stored learner colour (`children.color`) to an avatar tone, safely. */
+export function asAvatarTone(color: string): AvatarTone {
+  return (Object.keys(tones) as AvatarTone[]).includes(color as AvatarTone) ? (color as AvatarTone) : 'brand'
+}
+
 export function Avatar({ name, tone = 'brand', size = 'md', className, emoji }: AvatarProps) {
   const initials = name
     .split(' ')

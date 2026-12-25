@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BarChart3, Pencil, Plus, Settings, Timer, TrendingUp, Trash2, User, Users } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
-import Avatar, { type AvatarTone } from '@/components/ui/Avatar'
+import Avatar, { asAvatarTone, type AvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
@@ -28,10 +28,6 @@ const COLORS: { id: AvatarTone; swatch: string }[] = [
   { id: 'sky', swatch: 'bg-sky-400' },
   { id: 'rose', swatch: 'bg-pink-400' },
 ]
-
-function asTone(color: string): AvatarTone {
-  return COLORS.some((c) => c.id === color) ? (color as AvatarTone) : 'brand'
-}
 
 interface ChildForm {
   name: string
@@ -300,7 +296,7 @@ export default function ChildrenPage() {
             {children.map((child) => (
               <Card key={child.id} className="flex flex-col gap-4">
                 <div className="flex items-start gap-4">
-                  <Avatar name={child.name} emoji={child.avatar} tone={asTone(child.color)} size="lg" />
+                  <Avatar name={child.name} emoji={child.avatar} tone={asAvatarTone(child.color)} size="lg" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-lg font-semibold text-fg">{child.name}</p>
                     <div className="mt-1.5 flex flex-wrap gap-2">

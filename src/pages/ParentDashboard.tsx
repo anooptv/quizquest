@@ -1,8 +1,11 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Award,
   Clock3,
   Flame,
   Lock,
+  Play,
   Plus,
   Target,
   TrendingUp,
@@ -12,14 +15,16 @@ import {
   Timer,
   Settings,
   User,
+  type LucideIcon,
 } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
-import Avatar from '@/components/ui/Avatar'
+import Avatar, { asAvatarTone, type AvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
 import ProgressBar from '@/components/ui/ProgressBar'
 import Notice from '@/components/ui/Notice'
+import { ApiError, childrenApi, type Child } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
@@ -32,39 +37,14 @@ const navItems: DashNavItem[] = [
   { label: 'Settings', icon: Settings, comingSoon: true },
 ]
 
-const stats = [
-  { icon: Users, label: 'Learners', value: '2', delta: 'Active now', tone: 'brand' },
-  { icon: Target, label: 'Avg. accuracy', value: '89%', delta: '+4% vs last week', tone: 'mint' },
-  { icon: Clock3, label: 'Time this week', value: '3h 20m', delta: 'Within limit', tone: 'sky' },
-  { icon: Award, label: 'Badges earned', value: '47', delta: '+12 this week', tone: 'gold' },
-] as const
+const statTones = {
+  brand: 'bg-brand-500/10 text-brand-300 border-brand-500/25',
+  mint: 'bg-mint-400/10 text-mint-300 border-mint-400/25',
+  sky: 'bg-sky-400/10 text-sky-300 border-sky-400/25',
+  gold: 'bg-gold-400/10 text-gold-300 border-gold-400/25',
+} as const
 
-const learners = [
-  {
-    name: 'Aria Rivera',
-    age: 9,
-    level: 12,
-    levelProgress: 64,
-    tone: 'rose' as const,
-    subjects: [
-      { name: 'Math', value: 92 },
-      { name: 'Reading', value: 85 },
-    ],
-    streak: 7,
-  },
-  {
-    name: 'Milo Rivera',
-    age: 7,
-    level: 5,
-    levelProgress: 38,
-    tone: 'sky' as const,
-    subjects: [
-      { name: 'Math', value: 74 },
-      { name: 'Science', value: 78 },
-    ],
-    streak: 4,
-  },
-]
+type StatTone = keyof typeof statTones
 
 const activity = [
   { day: 'M', value: 50 },
@@ -76,33 +56,6 @@ const activity = [
   { day: 'S', value: 44 },
 ]
 
-const achievements = [
-  {
-    icon: Award,
-    tone: 'gold' as const,
-    title: 'Aria earned “Math Whiz”',
-    meta: 'Scored 10/10 on multiplication quest · 2h ago',
-  },
-  {
-    icon: Flame,
-    tone: 'brand' as const,
-    title: 'Aria hit a 7-day streak',
-    meta: 'Longest streak yet · Yesterday',
-  },
-  {
-    icon: BookOpen,
-    tone: 'mint' as const,
-    title: 'Milo completed “Science Sprint”',
-    meta: '+50 XP · Yesterday',
-  },
-  {
-    icon: Target,
-    tone: 'sky' as const,
-    title: 'Milo mastered “Shapes & Solids”',
-    meta: 'Accuracy above 90% · 2 days ago',
-  },
-]
-
 const roadmap = [
   { label: 'Weekly email reports', date: 'Phase 2' },
   { label: 'Daily time limits', date: 'Phase 2' },
@@ -110,16 +63,127 @@ const roadmap = [
   { label: 'Sibling leaderboards', date: 'Phase 3' },
 ]
 
-const statTones = {
-  brand: 'bg-brand-500/10 text-brand-300 border-brand-500/25',
-  mint: 'bg-mint-400/10 text-mint-300 border-mint-400/25',
-  sky: 'bg-sky-400/10 text-sky-300 border-sky-400/25',
-  gold: 'bg-gold-400/10 text-gold-300 border-gold-400/25',
-} as const
+/** Subject chips shown per learner — sample until the quests API (Phase 2 item 3). */
+const subjectPool = [
+  [
+    { name: 'Math', value: 92 },
+    { name: 'Reading', value: 85 },
+  ],
+  [
+    { name: 'Math', value: 74 },
+    { name: 'Science', value: 78 },
+  ],
+  [
+    { name: 'Science', value: 81 },
+    { name: 'English', value: 69 },
+  ],
+]
+
+interface Learner {
+  id: number
+  name: string
+  grade: string | null
+  emoji: string
+  tone: AvatarTone
+  /** Sample until the quests/progress backend lands. */
+  level: number
+  levelProgress: number
+  streak: number
+  subjects: { name: string; value: number }[]
+}
+
+/** Maps a real learner profile into the dashboard's display shape. */
+function toLearner(child: Child, index: number): Learner {
+  return {
+    id: child.id,
+    name: child.name,
+    grade: child.grade,
+    emoji: child.avatar,
+    tone: asAvatarTone(child.color),
+    // Deterministic placeholders so cards stay stable across reloads
+    // until real XP/streak data arrives with the quests API.
+    level: 3 + ((child.id * 5) % 10),
+    levelProgress: 25 + ((child.id * 23) % 70),
+    streak: 2 + ((child.id * 3) % 8),
+    subjects: subjectPool[index % subjectPool.length],
+  }
+}
 
 export default function ParentDashboard() {
   const { user, impersonating } = useAuth()
+  const navigate = useNavigate()
   const firstName = (user?.name ?? 'there').split(' ')[0]
+
+  const [learners, setLearners] = useState<Learner[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const loadLearners = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { children } = await childrenApi.list()
+      setLearners(children.map(toLearner))
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : 'Could not load your learners.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadLearners()
+  }, [loadLearners])
+
+  const stats: { icon: LucideIcon; label: string; value: string; delta: string; tone: StatTone }[] = [
+    {
+      icon: Users,
+      label: 'Learners',
+      value: loading ? '…' : String(learners.length),
+      delta: learners.length > 0 ? 'On family plan' : 'Add one to begin',
+      tone: 'brand',
+    },
+    { icon: Target, label: 'Avg. accuracy', value: '89%', delta: '+4% vs last week', tone: 'mint' },
+    { icon: Clock3, label: 'Time this week', value: '3h 20m', delta: 'Within limit', tone: 'sky' },
+    { icon: Award, label: 'Badges earned', value: '47', delta: '+12 this week', tone: 'gold' },
+  ]
+
+  // Achievement copy follows the real first names when learners exist.
+  const l1 = learners[0]?.name.split(' ')[0] ?? 'Aria'
+  const l2 = learners[1]?.name.split(' ')[0] ?? 'Milo'
+  const achievements = [
+    {
+      icon: Award,
+      tone: 'gold' as const,
+      title: `${l1} earned “Math Whiz”`,
+      meta: 'Scored 10/10 on multiplication quest · 2h ago',
+    },
+    {
+      icon: Flame,
+      tone: 'brand' as const,
+      title: `${l1} hit a 7-day streak`,
+      meta: 'Longest streak yet · Yesterday',
+    },
+    {
+      icon: BookOpen,
+      tone: 'mint' as const,
+      title: `${l2} completed “Science Sprint”`,
+      meta: '+50 XP · Yesterday',
+    },
+    {
+      icon: Target,
+      tone: 'sky' as const,
+      title: `${l2} mastered “Shapes & Solids”`,
+      meta: 'Accuracy above 90% · 2 days ago',
+    },
+  ]
+
+  const bannerLine =
+    learners.length === 0
+      ? 'Add your first learner to start tracking quests and streaks.'
+      : `${learners.map((l) => l.name.split(' ')[0]).join(', ')} ${
+          learners.length === 1 ? 'is' : 'are'
+        } ready for the next quest.`
 
   return (
     <DashboardShell
@@ -147,8 +211,7 @@ export default function ParentDashboard() {
                 Good afternoon, {firstName}
               </h2>
               <p className="mt-1.5 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
-                Aria is on a 7-day streak and Milo mastered a new science topic this week. Nice work,
-                team.
+                {bannerLine}
               </p>
             </div>
 
@@ -156,8 +219,9 @@ export default function ParentDashboard() {
               <div className="flex -space-x-3">
                 {learners.map((learner) => (
                   <Avatar
-                    key={learner.name}
+                    key={learner.id}
                     name={learner.name}
+                    emoji={learner.emoji}
                     tone={learner.tone}
                     size="md"
                     className="ring-2 ring-brand-600"
@@ -165,7 +229,7 @@ export default function ParentDashboard() {
                 ))}
               </div>
               <div className="flex flex-col gap-2">
-                <Button variant="white" size="sm" disabled title="Arrives in Phase 2">
+                <Button variant="white" size="sm" to="/parent/children">
                   <Plus className="h-4 w-4" aria-hidden />
                   Add learner
                 </Button>
@@ -196,75 +260,121 @@ export default function ParentDashboard() {
           ))}
         </div>
 
+        {loadError && (
+          <Notice tone="warning" className="border-danger-500/40 bg-danger-500/10 text-danger-300">
+            {loadError}{' '}
+            <button
+              type="button"
+              onClick={() => void loadLearners()}
+              className="font-bold underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </Notice>
+        )}
+
         {/* ---------- Learners + activity ---------- */}
         <div className="grid gap-6 xl:grid-cols-3">
           <Card className="xl:col-span-2">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="font-display text-lg font-semibold text-fg">Your learners</h3>
-                <p className="mt-0.5 text-sm text-muted">Progress updates after every quest.</p>
+                <p className="mt-0.5 text-sm text-muted">Profiles from My learners · progress after every quest.</p>
               </div>
-              <Badge tone="brand">2 active</Badge>
+              <Badge tone="brand">{loading ? '…' : `${learners.length} active`}</Badge>
             </div>
 
-            <ul className="mt-6 space-y-4">
-              {learners.map((learner) => (
-                <li
-                  key={learner.name}
-                  className="rounded-xl border border-line bg-raised p-4 transition-colors hover:border-brand-500/30 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-center gap-4">
-                    <Avatar name={learner.name} tone={learner.tone} size="lg" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-display text-base font-semibold text-fg">{learner.name}</p>
-                        <span className="text-xs font-medium text-subtle">Age {learner.age}</span>
-                        <Badge tone="gold">Lv. {learner.level}</Badge>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-gold-300">
-                          <Flame className="h-3.5 w-3.5" aria-hidden />
-                          {learner.streak}d
-                        </span>
-                      </div>
-
-                      <div className="mt-3 max-w-md">
-                        <div className="mb-1.5 flex items-center justify-between text-xs">
-                          <span className="font-semibold text-muted">XP to level {learner.level + 1}</span>
-                          <span className="tabular font-bold text-muted">{learner.levelProgress}%</span>
-                        </div>
-                        <ProgressBar value={learner.levelProgress} label={`${learner.name} level progress`} />
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {learner.subjects.map((subject) => (
-                          <span
-                            key={subject.name}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-muted"
-                          >
-                            <BookOpen className="h-3.5 w-3.5 text-brand-300" aria-hidden />
-                            {subject.name}
-                            <span className="tabular text-fg">{subject.value}%</span>
+            {loading ? (
+              <ul className="mt-6 space-y-4" aria-label="Loading learners">
+                {[0, 1].map((i) => (
+                  <li key={i} className="h-28 animate-pulse rounded-xl border border-line bg-raised" />
+                ))}
+              </ul>
+            ) : learners.length === 0 ? (
+              <div className="mt-6 flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-line py-10 text-center">
+                <span className="text-4xl" aria-hidden>
+                  🦊
+                </span>
+                <div>
+                  <h4 className="font-display text-base font-semibold text-fg">No learners yet</h4>
+                  <p className="mx-auto mt-1 max-w-xs text-sm text-muted">
+                    Add your first learner to see them here with their avatar and grade.
+                  </p>
+                </div>
+                <Button to="/parent/children" size="sm">
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add learner
+                </Button>
+              </div>
+            ) : (
+              <ul className="mt-6 space-y-4">
+                {learners.map((learner) => (
+                  <li
+                    key={learner.id}
+                    className="rounded-xl border border-line bg-raised p-4 transition-colors hover:border-brand-500/30 sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Avatar name={learner.name} emoji={learner.emoji} tone={learner.tone} size="lg" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-display text-base font-semibold text-fg">{learner.name}</p>
+                          {learner.grade && <span className="text-xs font-medium text-subtle">{learner.grade}</span>}
+                          <Badge tone="gold">Lv. {learner.level}</Badge>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-gold-300">
+                            <Flame className="h-3.5 w-3.5" aria-hidden />
+                            {learner.streak}d
                           </span>
-                        ))}
+                        </div>
+
+                        <div className="mt-3 max-w-md">
+                          <div className="mb-1.5 flex items-center justify-between text-xs">
+                            <span className="font-semibold text-muted">XP to level {learner.level + 1}</span>
+                            <span className="tabular font-bold text-muted">{learner.levelProgress}%</span>
+                          </div>
+                          <ProgressBar
+                            value={learner.levelProgress}
+                            label={`${learner.name} level progress`}
+                          />
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {learner.subjects.map((subject) => (
+                            <span
+                              key={subject.name}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-muted"
+                            >
+                              <BookOpen className="h-3.5 w-3.5 text-brand-300" aria-hidden />
+                              {subject.name}
+                              <span className="tabular text-fg">{subject.value}%</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => navigate('/child', { state: { childId: learner.id } })}
+                          title="Open the learner’s quest board"
+                        >
+                          <Play className="h-3.5 w-3.5" aria-hidden />
+                          Preview
+                        </Button>
+                        <Button variant="ghost" size="sm" to="/parent/children">
+                          Edit
+                        </Button>
                       </div>
                     </div>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-                    <Button variant="secondary" size="sm" disabled title="Arrives in Phase 2">
-                      View profile
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              disabled
-              title="Arrives in Phase 2"
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line py-4 text-sm font-semibold text-subtle transition-colors disabled:cursor-not-allowed disabled:opacity-70 hover:border-brand-500/40 hover:text-muted"
-            >
+            <Button variant="outline" fullWidth to="/parent/children" className="mt-4">
               <Plus className="h-4 w-4" aria-hidden />
               Add another learner
-            </button>
+            </Button>
           </Card>
 
           <Card>
@@ -347,9 +457,9 @@ export default function ParentDashboard() {
 
         {/* ---------- Phase note ---------- */}
         <Notice tone="info">
-          <strong className="font-bold">Phase 1 placeholder:</strong> this dashboard shows the planned
-          parent experience with sample data. Live learners, reports and controls arrive with the backend
-          phases.
+          <strong className="font-bold">Live now:</strong> learner profiles (avatars, names, grades) come
+          from your account under <strong className="font-bold">My learners</strong>. Levels, streaks, XP
+          and reports are sample data until the quests backend lands in Phase 2.
         </Notice>
       </div>
     </DashboardShell>

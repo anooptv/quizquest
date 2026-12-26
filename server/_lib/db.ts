@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { createClient, type Client } from '@libsql/client'
 import { env } from './env.js'
+import { SEED_QUESTIONS, SEED_THEMES } from './quizSeed.js'
 
 export type SqlParam = string | number | null
 
@@ -147,9 +148,119 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS quiz_themes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  tagline TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  tone TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS template_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  theme_id INTEGER NOT NULL REFERENCES quiz_themes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  choices TEXT NOT NULL,
+  answer_index INTEGER NOT NULL,
+  points INTEGER NOT NULL DEFAULT 10,
+  UNIQUE (theme_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS quizzes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  parent_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  theme_id INTEGER REFERENCES quiz_themes(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  time_limit_sec INTEGER NOT NULL DEFAULT 0,
+  shuffle_questions INTEGER NOT NULL DEFAULT 0,
+  shuffle_choices INTEGER NOT NULL DEFAULT 0,
+  pass_percent INTEGER NOT NULL DEFAULT 60,
+  allow_retake INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'archived')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quiz_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  choices TEXT NOT NULL,
+  answer_index INTEGER NOT NULL,
+  points INTEGER NOT NULL DEFAULT 10,
+  time_sec INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS quiz_assignments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  assigned_by INTEGER NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (quiz_id, child_id)
+);
+
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  submitted_at TEXT,
+  duration_sec INTEGER,
+  correct INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL DEFAULT 0,
+  score_percent INTEGER NOT NULL DEFAULT 0,
+  xp_earned INTEGER NOT NULL DEFAULT 0,
+  timed_out INTEGER NOT NULL DEFAULT 0,
+  answers TEXT NOT NULL DEFAULT '[]'
+);
+
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_children_parent ON children(parent_id);
+CREATE INDEX IF NOT EXISTS idx_quizzes_parent ON quizzes(parent_id);
+CREATE INDEX IF NOT EXISTS idx_quiz_questions_quiz ON quiz_questions(quiz_id);
+CREATE INDEX IF NOT EXISTS idx_quiz_assignments_child ON quiz_assignments(child_id);
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_child ON quiz_attempts(child_id);
 `
+
+/* ---------------------------------- seed ---------------------------------- */
+
+/** Inserts the built-in quiz themes + template questions exactly once. */
+async function seedQuizContent(db: Db): Promise<void> {
+  const existing = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM quiz_themes')
+  if (existing && existing.n > 0) return
+
+  for (const theme of SEED_THEMES) {
+    await db.run(
+      'INSERT OR IGNORE INTO quiz_themes (key, name, tagline, icon, tone, sort) VALUES (?, ?, ?, ?, ?, ?)',
+      [theme.key, theme.name, theme.tagline, theme.icon, theme.tone, theme.sort],
+    )
+  }
+
+  const ids = new Map<string, number>()
+  for (const theme of SEED_THEMES) {
+    const row = await db.get<{ id: number }>('SELECT id FROM quiz_themes WHERE key = ?', [theme.key])
+    if (row) ids.set(theme.key, row.id)
+  }
+
+  const positions = new Map<string, number>()
+  for (const q of SEED_QUESTIONS) {
+    const themeId = ids.get(q.themeKey)
+    if (!themeId) continue
+    const pos = (positions.get(q.themeKey) ?? 0) + 1
+    positions.set(q.themeKey, pos)
+    await db.run(
+      'INSERT OR IGNORE INTO template_questions (theme_id, position, question, choices, answer_index, points) VALUES (?, ?, ?, ?, ?, ?)',
+      [themeId, pos, q.question, JSON.stringify(q.choices), q.answerIndex, q.points],
+    )
+  }
+}
 
 /* --------------------------------- bootstrap --------------------------------- */
 
@@ -160,6 +271,7 @@ async function createDb(): Promise<Db> {
     const client = createClient({ url: env.tursoUrl, authToken: env.tursoToken })
     const db = createTursoDb(client)
     await db.exec(SCHEMA)
+    await seedQuizContent(db)
     return db
   }
   if (env.isProd) {
@@ -170,6 +282,7 @@ async function createDb(): Promise<Db> {
   const filePath = env.sqlitePath || path.join(process.cwd(), 'data', 'dev.db')
   const db = await createSqliteDb(filePath)
   await db.exec(SCHEMA)
+  await seedQuizContent(db)
   return db
 }
 

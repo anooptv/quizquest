@@ -14,6 +14,13 @@ import adminChildren from '../server/admin/children.js'
 import adminAudit from '../server/admin/audit.js'
 import adminImpersonate from '../server/admin/impersonate.js'
 import adminImpersonateExit from '../server/admin/impersonate/exit.js'
+import themes from '../server/themes.js'
+import quizzes from '../server/quizzes.js'
+import quizById from '../server/quizzes/[id].js'
+import quizQuestions from '../server/quizzes/[id]/questions.js'
+import quizImport from '../server/quizzes/[id]/import.js'
+import quizAssign from '../server/quizzes/[id]/assign.js'
+import quizAttempts from '../server/quizzes/[id]/attempts.js'
 
 /**
  * The whole API ships as ONE serverless function.
@@ -56,6 +63,13 @@ const routes: Route[] = [
   { pattern: /^\/api\/admin\/audit$/, handler: adminAudit },
   { pattern: /^\/api\/admin\/impersonate$/, handler: adminImpersonate },
   { pattern: /^\/api\/admin\/impersonate\/exit$/, handler: adminImpersonateExit },
+  { pattern: /^\/api\/themes$/, handler: themes },
+  { pattern: /^\/api\/quizzes$/, handler: quizzes },
+  { pattern: /^\/api\/quizzes\/([^/]+)\/questions$/, handler: quizQuestions },
+  { pattern: /^\/api\/quizzes\/([^/]+)\/import$/, handler: quizImport },
+  { pattern: /^\/api\/quizzes\/([^/]+)\/assign$/, handler: quizAssign },
+  { pattern: /^\/api\/quizzes\/([^/]+)\/attempts$/, handler: quizAttempts },
+  { pattern: /^\/api\/quizzes\/([^/]+)$/, handler: quizById },
 ]
 
 /**

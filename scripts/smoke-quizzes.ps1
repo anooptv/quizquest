@@ -96,6 +96,30 @@ Check 'delete quiz' ($del.ok -eq $true)
 $lib2 = JGet '/quizzes' $tok
 Check 'library after delete: 1' ($lib2.quizzes.Count -eq 1) "got $($lib2.quizzes.Count)"
 
+# 13. template bank is read-only for parents — the seeded questions are shared
+#     infrastructure; a parent must never be able to modify or delete them.
+function JStatus($method, $path, $body, $tok) {
+  try {
+    $h = @{}; if ($tok) { $h["Authorization"] = "Bearer $tok" }
+    $r = Invoke-WebRequest -Uri "$Base$path" -Method $method -Headers $h -ContentType 'application/json' `
+      -Body $(if ($null -ne $body) { $body | ConvertTo-Json -Depth 8 } else { $null }) -UseBasicParsing
+    return [int]$r.StatusCode
+  } catch {
+    $resp = $_.Exception.Response
+    return $(if ($resp) { [int]$resp.StatusCode } else { 0 })
+  }
+}
+Check 'POST /themes rejected' ((JStatus 'POST' '/themes' @{ key = 'evil' } $tok) -eq 405) "got $(JStatus 'POST' '/themes' @{ key = 'evil' } $tok)"
+Check 'PUT /themes rejected' ((JStatus 'PUT' '/themes' $null $tok) -eq 405) "got $(JStatus 'PUT' '/themes' $null $tok)"
+Check 'DELETE /themes rejected' ((JStatus 'DELETE' '/themes' $null $tok) -eq 405) "got $(JStatus 'DELETE' '/themes' $null $tok)"
+
+# ...and after every create/edit/delete the parent just performed, the bank is
+# still complete: editing/deleting a QUIZ only ever touches quiz_questions.
+$th2 = JGet '/themes' $tok
+Check 'bank intact: 8 themes after parent edits' ($th2.themes.Count -eq 8) "got $($th2.themes.Count)"
+Check 'bank intact: 25 questions each after parent edits' (($th2.themes | ForEach-Object { $_.questions.Count } | Where-Object { $_ -ne 25 }).Count -eq 0)
+Check 'bank intact: maths questions unchanged' (($th2.themes | Where-Object { $_.key -eq 'maths' }).questions.Count -eq 25)
+
 Write-Host ""
 if ($fail -eq 0) { Write-Host 'ALL SMOKE CHECKS PASSED' -ForegroundColor Green; exit 0 }
 Write-Host "$fail CHECK(S) FAILED" -ForegroundColor Red; exit 1

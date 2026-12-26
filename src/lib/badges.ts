@@ -21,6 +21,7 @@ export const BADGES: BadgeDef[] = [
   { key: 'streak_3', name: 'On fire', description: 'Play 3 days in a row', emoji: '🔥' },
   { key: 'theme_master', name: 'Theme master', description: 'Play a quiz from every theme', emoji: '👑' },
   { key: 'century', name: 'Century club', description: 'Answer 100 questions in total', emoji: '💯' },
+  { key: 'story_starter', name: 'Story starter', description: 'Write your first story', emoji: '✍️' },
 ]
 
 export const BADGE_BY_KEY = new Map(BADGES.map((b) => [b.key, b]))

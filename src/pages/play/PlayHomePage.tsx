@@ -225,6 +225,34 @@ export default function PlayHomePage() {
             </div>
           )}
         </section>
+
+        {/* --------------------------- story studio --------------------------- */}
+        <section aria-labelledby="story-heading">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="story-heading" className="font-display text-xl font-semibold text-fg">
+              Story Studio
+            </h2>
+            <span className="text-sm font-semibold text-muted">Writing earns XP too</span>
+          </div>
+          <Link
+            to="/play/story"
+            className="group mt-4 flex items-start gap-4 rounded-2xl border border-pink-400/30 bg-gradient-to-br from-pink-500/20 to-pink-500/5 p-5 transition-all duration-200 ease-out-expo hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgb(244_114_182/0.45)]"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface/70 text-2xl shadow-sm" aria-hidden>
+              📝
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-display text-lg font-bold text-fg">Feeling creative?</h3>
+              <p className="mt-1 text-sm text-muted">
+                Pick a prompt, set a timer and write your own story. Your parent gets to read every
+                one — and long, brilliant stories earn more XP!
+              </p>
+            </div>
+            <span className="mt-1 hidden shrink-0 rounded-full bg-pink-500/20 px-3.5 py-1.5 text-xs font-bold text-pink-200 transition-transform group-hover:scale-105 sm:block">
+              Write
+            </span>
+          </Link>
+        </section>
       </div>
     </PlayShell>
   )

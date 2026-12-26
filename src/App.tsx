@@ -19,6 +19,8 @@ import PlayBadgesPage from '@/pages/play/PlayBadgesPage'
 import AvatarPage from '@/pages/play/AvatarPage'
 import QuizGamePage from '@/pages/play/QuizGamePage'
 import ResultsPage from '@/pages/play/ResultsPage'
+import StoryPage from '@/pages/play/StoryPage'
+import StoriesPage from '@/pages/StoriesPage'
 import AdminUsersPage from '@/pages/AdminUsersPage'
 import AdminChildrenPage from '@/pages/AdminChildrenPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -116,6 +118,14 @@ export default function App() {
           }
         />
         <Route
+          path="/parent/stories"
+          element={
+            <RequireAuth>
+              <StoriesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
           path="/parent/profile"
           element={
             <RequireAuth>
@@ -172,6 +182,14 @@ export default function App() {
           element={
             <RequireChild>
               <ResultsPage />
+            </RequireChild>
+          }
+        />
+        <Route
+          path="/play/story"
+          element={
+            <RequireChild>
+              <StoryPage />
             </RequireChild>
           }
         />

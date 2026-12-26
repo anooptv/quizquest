@@ -33,6 +33,8 @@ import playStart from '../server/play/start.js'
 import playAnswer from '../server/play/answer.js'
 import playFinish from '../server/play/finish.js'
 import playAttempt from '../server/play/attempt.js'
+import playStory from '../server/play/story.js'
+import stories from '../server/stories.js'
 
 /**
  * The whole API ships as ONE serverless function.
@@ -77,6 +79,7 @@ const routes: Route[] = [
   { pattern: /^\/api\/play\/me$/, handler: playMe },
   { pattern: /^\/api\/play\/games$/, handler: playGames },
   { pattern: /^\/api\/play\/avatar$/, handler: playAvatar },
+  { pattern: /^\/api\/play\/story$/, handler: playStory },
   // Game engine — the specific sub-paths MUST precede /attempts/:id.
   { pattern: /^\/api\/play\/quizzes\/([^/]+)\/start$/, handler: playStart },
   { pattern: /^\/api\/play\/attempts\/([^/]+)\/answer$/, handler: playAnswer },
@@ -89,6 +92,7 @@ const routes: Route[] = [
   { pattern: /^\/api\/admin\/impersonate$/, handler: adminImpersonate },
   { pattern: /^\/api\/admin\/impersonate\/exit$/, handler: adminImpersonateExit },
   { pattern: /^\/api\/themes$/, handler: themes },
+  { pattern: /^\/api\/stories$/, handler: stories },
   { pattern: /^\/api\/quizzes$/, handler: quizzes },
   { pattern: /^\/api\/quizzes\/([^/]+)\/questions$/, handler: quizQuestions },
   { pattern: /^\/api\/quizzes\/([^/]+)\/import$/, handler: quizImport },

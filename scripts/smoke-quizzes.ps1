@@ -28,8 +28,10 @@ Check 'register+login parent' ([bool]$tok)
 
 # 2. themes seeded
 $th = JGet '/themes' $tok
-Check 'themes: 6' ($th.themes.Count -eq 6) "got $($th.themes.Count)"
-Check 'themes: 8 questions each' (($th.themes | ForEach-Object { $_.questions.Count } | Where-Object { $_ -ne 8 }).Count -eq 0)
+Check 'themes: 8' ($th.themes.Count -eq 8) "got $($th.themes.Count)"
+Check 'themes: 25 questions each' (($th.themes | ForEach-Object { $_.questions.Count } | Where-Object { $_ -ne 25 }).Count -eq 0)
+$storyTheme = $th.themes | Where-Object { $_.key -eq 'story' } | Select-Object -First 1
+Check 'story theme flagged unplayable' ($storyTheme.playable -eq $false)
 
 # 3. create blank quiz
 $q = JSend 'POST' '/quizzes' @{ title = 'Smoke Blank'; description = 'd'; source = 'blank' } $tok
@@ -38,7 +40,7 @@ $qid = $q.quiz.id
 
 # 4. create from template
 $t = JSend 'POST' '/quizzes' @{ title = 'Smoke Maths'; source = 'template'; themeKey = 'maths' } $tok
-Check 'create template quiz (8 qs)' ($t.questionCount -eq 8) "got $($t.questionCount)"
+Check 'create template quiz (25 qs)' ($t.questionCount -eq 25) "got $($t.questionCount)"
 $tid = $t.quiz.id
 
 # 5. editor: add + replace questions
@@ -86,7 +88,7 @@ Check 'attempts: notStarted has 1' ($at.notStarted.Count -eq 1) "got $($at.notSt
 # 11. list library
 $lib = JGet '/quizzes' $tok
 Check 'library: 2 quizzes' ($lib.quizzes.Count -eq 2) "got $($lib.quizzes.Count)"
-Check 'library: question counts' (($lib.quizzes | Where-Object { $_.id -eq $tid }).question_count -eq 8)
+Check 'library: question counts' (($lib.quizzes | Where-Object { $_.id -eq $tid }).question_count -eq 25)
 
 # 12. delete one quiz
 $del = JSend 'DELETE' "/quizzes/$tid" $null $tok

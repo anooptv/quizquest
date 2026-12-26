@@ -1,6 +1,7 @@
 import { requireUser } from './_lib/auth.js'
 import { getDb } from './_lib/db.js'
 import { sendJson, type Handler, withErrors } from './_lib/http.js'
+import { WRITING_THEME_KEYS } from './_lib/quizSeed.js'
 
 interface ThemeRow {
   id: number
@@ -68,6 +69,9 @@ const handler: Handler = async (req, res) => {
       icon: t.icon,
       tone: t.tone,
       sort: t.sort,
+      // Writing themes (Story Studio) are free-writing activities, not
+      // multiple-choice templates — the parent wizard hides them.
+      playable: !WRITING_THEME_KEYS.includes(t.key),
       questions: byTheme.get(t.id) ?? [],
     })),
   })

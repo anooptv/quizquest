@@ -93,7 +93,7 @@ JSend 'PATCH' "/quizzes/$qid" @{ status = 'published' } $ptok | Out-Null
 JSend 'POST' "/quizzes/$qid/assign" @{ childIds = @($cid) } $ptok | Out-Null
 $games1 = JGet '/play/games' $ctok
 Check 'assigned published quiz appears' ($games1.games.Count -eq 1 -and $games1.games[0].id -eq $qid)
-Check 'game row has theme + counts' ($games1.games[0].questionCount -eq 8 -and $games1.games[0].themeName -eq 'Maths' -and $games1.games[0].themeTone -eq 'brand')
+Check 'game row has theme + counts' ($games1.games[0].questionCount -eq 25 -and $games1.games[0].themeName -eq 'Maths' -and $games1.games[0].themeTone -eq 'brand')
 
 # draft quiz stays hidden
 $q2 = JSend 'POST' '/quizzes' @{ title = 'Draft Smoke'; source = 'blank' } $ptok

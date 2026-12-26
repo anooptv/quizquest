@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
-import { Home, LogOut, Menu, Palette, Shield, Trophy, X } from 'lucide-react'
+import { BookOpen, Home, LogOut, Menu, Palette, Shield, Trophy, X } from 'lucide-react'
 import Logo from '@/components/Logo'
 import { useChildAuth } from '@/lib/childAuth'
 import { cn } from '@/lib/utils'
@@ -39,6 +39,7 @@ export default function PlayShell({ title, subtitle, stats = [], children }: Pla
 
   const items: PlayNavItem[] = [
     { label: 'Home', icon: Home, to: '/play' },
+    { label: 'Write', icon: BookOpen, to: '/play/story' },
     { label: 'Badges', icon: Trophy, to: '/play/badges' },
     { label: 'My avatar', icon: Palette, to: '/play/avatar' },
   ].map((item) => ({ ...item, active: location.pathname === item.to }))

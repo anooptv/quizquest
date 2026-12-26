@@ -19,6 +19,7 @@
  */
 import { getDb } from '../_lib/db.js'
 import type { ChildRow } from '../_lib/childAuth.js'
+import { WRITING_THEME_KEYS } from '../_lib/quizSeed.js'
 
 /** Small grace so a kid tapping exactly at 0 isn't punished for network lag. */
 export const GRACE_MS = 5000
@@ -219,8 +220,10 @@ export async function awardBadges(
 
   if (answered >= 100) due.push('century')
 
-  // Theme master: submitted at least one attempt in every seeded theme.
-  const themeCount = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM quiz_themes')
+  // Theme master: submitted at least one attempt in every PLAYABLE theme
+  // (free-writing themes like Story Studio have no MCQ attempts by design).
+  const themeRows = await db.all<{ key: string }>('SELECT key FROM quiz_themes')
+  const playableThemes = themeRows.filter((t) => !WRITING_THEME_KEYS.includes(t.key)).length
   const themesPlayed = await db.get<{ n: number }>(
     `SELECT COUNT(DISTINCT q.theme_id) AS n
      FROM quiz_attempts a
@@ -228,7 +231,7 @@ export async function awardBadges(
      WHERE a.child_id = ? AND a.submitted_at IS NOT NULL AND q.theme_id IS NOT NULL`,
     [child.id],
   )
-  if ((themeCount?.n ?? 0) > 0 && (themesPlayed?.n ?? 0) >= (themeCount?.n ?? 0)) {
+  if (playableThemes > 0 && (themesPlayed?.n ?? 0) >= playableThemes) {
     due.push('theme_master')
   }
 

@@ -36,6 +36,7 @@ const navItems: DashNavItem[] = [
   { label: 'Overview', icon: BarChart3, to: '/parent' },
   { label: 'My learners', icon: Users, to: '/parent/children' },
   { label: 'Quizzes', icon: Puzzle, active: true, to: '/parent/quizzes' },
+  { label: 'Stories', icon: BookOpen, to: '/parent/stories' },
   { label: 'Reports', icon: TrendingUp, comingSoon: true },
   { label: 'Profile', icon: User, to: '/parent/profile' },
   { label: 'Time limits', icon: Timer, comingSoon: true },
@@ -68,6 +69,8 @@ const TONE_BY_KEY: Record<string, string> = {
   problemsolving: 'mint',
   puzzles: 'rose',
   sports: 'green',
+  basketball: 'gold',
+  story: 'rose',
 }
 
 type Source = 'template' | 'blank' | 'csv'
@@ -259,7 +262,9 @@ export default function QuizzesPage() {
             <p className="mt-0.5 text-sm text-muted">Pick a ready-made theme, start empty or bring a CSV.</p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {themes.map((theme) => {
+              {themes
+                .filter((theme) => theme.playable !== false)
+                .map((theme) => {
                 const accent = TONE_ACCENTS[theme.tone] ?? defaultAccent
                 return (
                   <button

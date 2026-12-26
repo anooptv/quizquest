@@ -60,7 +60,7 @@ foreach ($oq in $editor.questions) { $origById[[int]$oq.id] = $oq }
 # 2. start
 $start = JSend 'POST' "/play/quizzes/$qid/start" @{} $ctok
 Check 'start returns attempt' ([bool]$start.attemptId) ($start | ConvertTo-Json -Compress)
-Check 'start has questions' ($start.questions.Count -eq 8) "got $($start.questions.Count)"
+Check 'start has questions' ($start.questions.Count -eq 25) "got $($start.questions.Count)"
 $leak = $false
 foreach ($pq in $start.questions) {
   if ($pq.PSObject.Properties.Name -contains 'answerIndex' -or $pq.PSObject.Properties.Name -contains 'answer_index') { $leak = $true }
@@ -94,7 +94,7 @@ Check 'unknown question rejected' ($badQ.status -eq 400) "status $($badQ.status)
 
 # 4. finish → perfect score, XP/coins/badges
 $fin = JSend 'POST' "/play/attempts/$($start.attemptId)/finish" @{} $ctok
-Check 'finish scores 8/8' ($fin.result.correct -eq 8 -and $fin.result.total -eq 8) ($fin.result | ConvertTo-Json -Compress)
+Check 'finish scores 25/25' ($fin.result.correct -eq 25 -and $fin.result.total -eq 25) ($fin.result | ConvertTo-Json -Compress)
 Check 'finish 100 percent' ($fin.result.scorePercent -eq 100)
 Check 'finish awards XP' ($fin.result.xpEarned -gt 0) "xp $($fin.result.xpEarned)"
 Check 'finish awards coins' ($fin.result.coinsEarned -gt 0) "coins $($fin.result.coinsEarned)"
@@ -105,7 +105,7 @@ Check 'child counters updated' ($fin.child.xp -gt 0 -and $fin.child.coins -gt 0)
 
 # idempotent replay
 $replay = JSend 'POST' "/play/attempts/$($start.attemptId)/finish" @{} $ctok
-Check 'finish is idempotent' ($replay.alreadyFinished -eq $true -and $replay.result.correct -eq 8)
+Check 'finish is idempotent' ($replay.alreadyFinished -eq $true -and $replay.result.correct -eq 25)
 
 # GET attempt (results page refresh)
 $att = JGet "/play/attempts/$($start.attemptId)" $ctok
@@ -168,7 +168,7 @@ Check 'draft quiz not playable' ($draft.status -eq 403) "status $($draft.status)
 
 # 10. parent marks drill-in has questionStats
 $marks = JGet "/quizzes/$qid/attempts" $ptok
-Check 'marks include questionStats' ($null -ne $marks.questionStats -and $marks.questionStats.Count -eq 8) "count $($marks.questionStats.Count)"
+Check 'marks include questionStats' ($null -ne $marks.questionStats -and $marks.questionStats.Count -eq 25) "count $($marks.questionStats.Count)"
 $oneMissed = $marks.questionStats | Where-Object { $_.percent -lt 100 } | Select-Object -First 1
 Check 'questionStats shows partial accuracy' ($null -ne $oneMissed) ($marks.questionStats | ConvertTo-Json -Compress)
 

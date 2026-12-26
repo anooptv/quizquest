@@ -202,6 +202,8 @@ export interface QuizTheme {
   icon: string
   tone: string
   sort: number
+  /** false for free-writing themes (Story Studio) — hidden from the wizard. */
+  playable?: boolean
   questions: QuizThemeQuestion[]
 }
 
@@ -306,6 +308,45 @@ export interface QuizAttemptsPayload {
 
 export const themesApi = {
   list: () => apiFetch<{ themes: QuizTheme[] }>('/api/themes'),
+}
+
+/* --------------------------- Story Studio (free writing) --------------------------- */
+
+export interface StorySummary {
+  id: number
+  prompt: string
+  wordCount: number
+  timeSpentSec: number
+  submittedAt: string
+}
+
+export interface StoryFeed {
+  /** One random prompt from the seeded bank; `skip` shuffles away from it. */
+  prompt: string
+  totalPrompts: number
+  recent: StorySummary[]
+  stats: { stories: number; words: number }
+}
+
+export interface StorySubmitResult {
+  submission: StorySummary
+  xpEarned: number
+  coinsEarned: number
+  newBadges: string[]
+  child: { xp: number; coins: number; streak: number }
+}
+
+/** Parent review view — one written story with its author. */
+export interface ParentStory extends StorySummary {
+  body: string
+  childId: number
+  childName: string
+  childAvatar: string | null
+  childColor: string | null
+}
+
+export const storiesApi = {
+  list: () => apiFetch<{ stories: ParentStory[] }>('/api/stories'),
 }
 
 export const quizzesApi = {
@@ -637,4 +678,9 @@ export const playApi = {
     }),
   attempt: (attemptId: number) =>
     childFetch<PlayAttemptResult>(`/api/play/attempts/${attemptId}`),
+  /** Story Studio: random prompt (+ recent stories). `skip` shuffles away. */
+  story: (skip?: string) =>
+    childFetch<StoryFeed>(`/api/play/story${skip ? `?skip=${encodeURIComponent(skip)}` : ''}`),
+  submitStory: (input: { prompt: string; body: string; timeSpentSec: number }) =>
+    childFetch<StorySubmitResult>('/api/play/story', { method: 'POST', body: input }),
 }

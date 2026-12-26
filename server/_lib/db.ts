@@ -167,6 +167,22 @@ CREATE TABLE IF NOT EXISTS child_badges (
   UNIQUE (child_id, badge_key)
 );
 
+-- Story Studio (free writing): one row per submitted story. quiz_id stays
+-- NULL - stories aren't quiz attempts - while question_id points back at
+-- the seeded prompt so the bank can evolve without orphaning submissions.
+CREATE TABLE IF NOT EXISTS story_submissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER REFERENCES quizzes(id) ON DELETE SET NULL,
+  child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  question_id INTEGER REFERENCES template_questions(id) ON DELETE SET NULL,
+  prompt TEXT NOT NULL,
+  body TEXT NOT NULL,
+  word_count INTEGER NOT NULL DEFAULT 0,
+  time_spent_sec INTEGER NOT NULL DEFAULT 0,
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_story_submissions_child ON story_submissions(child_id);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   actor_id INTEGER,
@@ -261,11 +277,16 @@ CREATE INDEX IF NOT EXISTS idx_quiz_attempts_child ON quiz_attempts(child_id);
 
 /* ---------------------------------- seed ---------------------------------- */
 
-/** Inserts the built-in quiz themes + template questions exactly once. */
+/**
+ * Inserts the built-in quiz themes + template questions.
+ *
+ * Fully idempotent and backfill-safe: themes use INSERT OR IGNORE on the
+ * UNIQUE `key`, questions on the UNIQUE `(theme_id, position)`. A database
+ * seeded in an earlier phase therefore keeps rows 1..8 untouched and gains
+ * the positions added later (9..25, new themes) the next time it boots —
+ * this is how content updates reach both the local dev DB and prod Turso.
+ */
 async function seedQuizContent(db: Db): Promise<void> {
-  const existing = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM quiz_themes')
-  if (existing && existing.n > 0) return
-
   for (const theme of SEED_THEMES) {
     await db.run(
       'INSERT OR IGNORE INTO quiz_themes (key, name, tagline, icon, tone, sort) VALUES (?, ?, ?, ?, ?, ?)',

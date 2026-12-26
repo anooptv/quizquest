@@ -159,6 +159,16 @@
   }
 }
 
+/* Kid arcade: idle bob for the big avatar (play home) */
+@keyframes idle-bob {
+  from {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
 /* Respect users who prefer reduced motion — a11y requirement. */
 @media (prefers-reduced-motion: reduce) {
   html {

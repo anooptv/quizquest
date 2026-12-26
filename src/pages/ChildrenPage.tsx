@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BarChart3, Pencil, Plus, Puzzle, Settings, Timer, TrendingUp, Trash2, User, Users } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
+import KidLoginPanel from '@/components/children/KidLoginPanel'
 import Avatar, { asAvatarTone, type AvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -149,8 +150,10 @@ export default function ChildrenPage() {
     >
       <div className="space-y-6">
         <Notice tone="info">
-          <strong className="font-bold">Learners don’t sign in.</strong> Their profiles (avatar, name,
-          grade) are managed here — kids play from your family device with their own avatar.
+          <strong className="font-bold">Set up arcade logins here.</strong> Each learner gets a
+          username + password to sign in at <strong className="font-bold">/play</strong> on their own
+          — you can read the password back, switch the login off, lock avatar editing and reset marks
+          any time.
         </Notice>
 
         {pageError && (
@@ -302,7 +305,13 @@ export default function ChildrenPage() {
                     <p className="truncate font-display text-lg font-semibold text-fg">{child.name}</p>
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       {child.grade && <Badge tone="neutral">{child.grade}</Badge>}
-                      <Badge tone="brand">Learner profile</Badge>
+                      {child.username ? (
+                        <Badge tone={child.login_enabled === 1 ? 'mint' : 'neutral'}>
+                          @{child.username}
+                        </Badge>
+                      ) : (
+                        <Badge tone="gold">No login yet</Badge>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -323,6 +332,13 @@ export default function ChildrenPage() {
                     {confirmDeleteId === child.id ? 'Tap again to confirm' : 'Remove'}
                   </Button>
                 </div>
+                <KidLoginPanel
+                  childId={child.id}
+                  childName={child.name}
+                  initialUsername={child.username}
+                  initialLoginEnabled={child.login_enabled}
+                  initialAvatarEditable={child.avatar_editable}
+                />
               </Card>
             ))}
           </div>

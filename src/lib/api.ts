@@ -30,6 +30,11 @@ export interface Child {
   grade: string | null
   created_at: string
   updated_at: string
+  /** Phase 2c: kid-login fields (present on list/create rows, SELECT *). */
+  username?: string | null
+  password_enc?: string | null
+  login_enabled?: number
+  avatar_editable?: number
 }
 
 export interface AdminChild extends Child {
@@ -336,4 +341,200 @@ export const childrenApi = {
     apiFetch<{ child: Child }>(`/api/children/${id}`, { method: 'PATCH', body: input }),
   remove: (id: number) =>
     apiFetch<{ ok: true }>(`/api/children/${id}`, { method: 'DELETE' }),
+  /** Parent's kid-login box. GET returns the password in plain text on purpose. */
+  credentials: (id: number) =>
+    apiFetch<KidCredentials>(`/api/children/${id}/credentials`),
+  saveCredentials: (
+    id: number,
+    input: Partial<{
+      username: string | null
+      password: string | null
+      loginEnabled: boolean
+      avatarEditable: boolean
+    }>,
+  ) => apiFetch<KidCredentials>(`/api/children/${id}/credentials`, { method: 'PATCH', body: input }),
+  /** Parent's "reset marks" — wipes attempts, badges and XP/coins/streak. */
+  resetProgress: (id: number) =>
+    apiFetch<{ ok: true }>(`/api/children/${id}/progress`, { method: 'DELETE' }),
+}
+
+/* --------------------------- kid session (Phase 2c) --------------------------- */
+
+export interface KidCredentials {
+  username: string | null
+  password: string | null
+  loginEnabled: boolean
+  avatarEditable: boolean
+}
+
+export interface PublicChild {
+  id: number
+  name: string
+  username: string | null
+  avatar: string
+  color: string
+  grade: string | null
+  xp: number
+  coins: number
+  streak: number
+  avatarEditable: boolean
+  avatarConfig: Record<string, string>
+}
+
+export interface ChildSessionPayload {
+  child: PublicChild
+  accessToken: string
+}
+
+export interface PlayGame {
+  id: number
+  title: string
+  description: string
+  timeLimitSec: number
+  passPercent: number
+  questionCount: number
+  themeName: string | null
+  themeIcon: string | null
+  themeTone: string | null
+  attemptCount: number
+  bestPercent: number | null
+}
+
+export interface PlayMe {
+  child: PublicChild
+  stats: { quizzesPlayed: number; avgPercent: number; bestPercent: number }
+  badges: { key: string; earnedAt: string }[]
+}
+
+/**
+ * Kid tokens are kept completely separate from parent tokens: two in-memory
+ * variables, two refresh cookies (`qq_rt` vs `qq_ct`) and two refresh
+ * endpoints, so a kid signing in on the family device never clobbers the
+ * parent's session (and `childFetch` never falls back to the parent refresh).
+ */
+let childAccessToken: string | null = null
+let childLostHandler: (() => void) | null = null
+let childRefreshInFlight: Promise<ChildSessionPayload | null> | null = null
+
+export function setChildAccessToken(token: string | null): void {
+  childAccessToken = token
+}
+
+/** Registered by ChildAuthProvider so a failed kid refresh flips to guest. */
+export function onChildAuthLost(handler: (() => void) | null): void {
+  childLostHandler = handler
+}
+
+async function postChildSession(url: string, body?: unknown): Promise<ChildSessionPayload | null> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: 'include',
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as ChildSessionPayload
+    childAccessToken = data.accessToken
+    return data
+  } catch {
+    return null
+  }
+}
+
+/** Exchanges the `qq_ct` cookie for a fresh kid access token (single-flight). */
+export function refreshChildSession(): Promise<ChildSessionPayload | null> {
+  if (!childRefreshInFlight) {
+    childRefreshInFlight = postChildSession('/api/auth/child-refresh').finally(() => {
+      childRefreshInFlight = null
+    })
+  }
+  return childRefreshInFlight
+}
+
+/** Like `apiFetch`, but for `/api/play/*` — kid token, kid refresh on 401. */
+export async function childFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const doFetch = () =>
+    fetch(path, {
+      method: init.method ?? 'GET',
+      headers: {
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(childAccessToken ? { Authorization: `Bearer ${childAccessToken}` } : {}),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      credentials: 'include',
+    })
+
+  let res = await doFetch()
+
+  if (res.status === 401) {
+    const session = await refreshChildSession()
+    if (session) {
+      res = await doFetch()
+    } else {
+      childAccessToken = null
+      childLostHandler?.()
+    }
+  }
+
+  const text = await res.text()
+  let data: unknown = null
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = null
+    }
+  }
+
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string } } | null)?.error
+    throw new ApiError(
+      res.status,
+      err?.code ?? 'request_failed',
+      err?.message ?? `Request failed (${res.status}).`,
+    )
+  }
+  return data as T
+}
+
+export const childAuthApi = {
+  login: async (input: { username: string; password: string }): Promise<ChildSessionPayload> => {
+    const res = await fetch('/api/auth/child-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      credentials: 'include',
+    })
+    const data = (await res.json().catch(() => null)) as
+      | (ChildSessionPayload & { error?: { code?: string; message?: string } })
+      | null
+    if (!res.ok || !data?.accessToken) {
+      throw new ApiError(
+        res.status,
+        data?.error?.code ?? 'login_failed',
+        data?.error?.message ?? 'Sign-in failed. Try again.',
+      )
+    }
+    childAccessToken = data.accessToken
+    return data
+  },
+  logout: async () => {
+    try {
+      await fetch('/api/auth/child-logout', { method: 'POST', credentials: 'include' })
+    } catch {
+      // Harmless: the cookie dies with the server anyway.
+    }
+    childAccessToken = null
+  },
+}
+
+export const playApi = {
+  me: () => childFetch<PlayMe>('/api/play/me'),
+  games: () => childFetch<{ games: PlayGame[] }>('/api/play/games'),
+  saveAvatar: (config: Record<string, string>) =>
+    childFetch<{ avatarConfig: Record<string, string> }>('/api/play/avatar', {
+      method: 'PATCH',
+      body: config,
+    }),
 }

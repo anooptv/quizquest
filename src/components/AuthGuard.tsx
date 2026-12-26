@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import { useAuth } from '@/lib/auth'
+import { useChildAuth } from '@/lib/childAuth'
 
 function FullScreenLoader() {
   return (
@@ -22,6 +23,18 @@ export function RequireAuth({ children, superadminOnly = false }: { children: Re
   }
   if (superadminOnly && user.role !== 'superadmin') {
     return <Navigate to="/parent" replace />
+  }
+  return <>{children}</>
+}
+
+/** Renders `children` only for a signed-in kid; guests go to /play/login. */
+export function RequireChild({ children }: { children: ReactNode }) {
+  const { status, child } = useChildAuth()
+  const location = useLocation()
+
+  if (status === 'loading') return <FullScreenLoader />
+  if (status === 'guest' || !child) {
+    return <Navigate to="/play/login" state={{ from: location.pathname }} replace />
   }
   return <>{children}</>
 }

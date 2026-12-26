@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import MarketingLayout from '@/components/layout/MarketingLayout'
-import { GuestOnly, RequireAuth } from '@/components/AuthGuard'
+import { GuestOnly, RequireAuth, RequireChild } from '@/components/AuthGuard'
 import { AuthProvider } from '@/lib/auth'
+import { ChildAuthProvider } from '@/lib/childAuth'
 import LandingPage from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import RegisterPage from '@/pages/RegisterPage'
@@ -12,6 +13,10 @@ import ChildrenPage from '@/pages/ChildrenPage'
 import ProfilePage from '@/pages/ProfilePage'
 import QuizzesPage from '@/pages/QuizzesPage'
 import QuizEditorPage from '@/pages/QuizEditorPage'
+import PlayLoginPage from '@/pages/PlayLoginPage'
+import PlayHomePage from '@/pages/play/PlayHomePage'
+import PlayBadgesPage from '@/pages/play/PlayBadgesPage'
+import AvatarPage from '@/pages/play/AvatarPage'
 import AdminUsersPage from '@/pages/AdminUsersPage'
 import AdminChildrenPage from '@/pages/AdminChildrenPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -47,6 +52,7 @@ function ScrollManager() {
 export default function App() {
   return (
     <AuthProvider>
+      <ChildAuthProvider>
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -124,6 +130,33 @@ export default function App() {
             </RequireAuth>
           }
         />
+        {/* Kid arcade — its own session (qq_ct cookie), never the parent's.
+            Not GuestOnly: a signed-in parent may still open the kid login. */}
+        <Route path="/play/login" element={<PlayLoginPage />} />
+        <Route
+          path="/play"
+          element={
+            <RequireChild>
+              <PlayHomePage />
+            </RequireChild>
+          }
+        />
+        <Route
+          path="/play/badges"
+          element={
+            <RequireChild>
+              <PlayBadgesPage />
+            </RequireChild>
+          }
+        />
+        <Route
+          path="/play/avatar"
+          element={
+            <RequireChild>
+              <AvatarPage />
+            </RequireChild>
+          }
+        />
         {/* Superadmin */}
         <Route
           path="/admin"
@@ -143,6 +176,7 @@ export default function App() {
         />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </ChildAuthProvider>
     </AuthProvider>
   )
 }

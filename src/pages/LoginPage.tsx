@@ -174,7 +174,14 @@ export default function LoginPage() {
 
       <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-subtle">
         <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        Learners don’t sign in — kids play from your family account
+        Kids sign in at the{' '}
+        <Link
+          to="/play/login"
+          className="font-semibold text-brand-300 underline-offset-4 hover:text-brand-200 hover:underline"
+        >
+          arcade
+        </Link>{' '}
+        with their own username
       </p>
     </AuthLayout>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { BarChart3, Check, Lock, Settings, Timer, TrendingUp, User, Users } from 'lucide-react'
+import { BarChart3, Check, Lock, Puzzle, Settings, Timer, TrendingUp, User, Users } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
 import Button from '@/components/ui/Button'
 import Card from '@/components/ui/Card'
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth'
 const navItems: DashNavItem[] = [
   { label: 'Overview', icon: BarChart3, to: '/parent' },
   { label: 'My learners', icon: Users, to: '/parent/children' },
+  { label: 'Quizzes', icon: Puzzle, to: '/parent/quizzes' },
   { label: 'Reports', icon: TrendingUp, comingSoon: true },
   { label: 'Profile', icon: User, active: true, to: '/parent/profile' },
   { label: 'Time limits', icon: Timer, comingSoon: true },

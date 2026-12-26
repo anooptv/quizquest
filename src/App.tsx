@@ -10,6 +10,8 @@ import ParentDashboard from '@/pages/ParentDashboard'
 import ChildDashboard from '@/pages/ChildDashboard'
 import ChildrenPage from '@/pages/ChildrenPage'
 import ProfilePage from '@/pages/ProfilePage'
+import QuizzesPage from '@/pages/QuizzesPage'
+import QuizEditorPage from '@/pages/QuizEditorPage'
 import AdminUsersPage from '@/pages/AdminUsersPage'
 import AdminChildrenPage from '@/pages/AdminChildrenPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -86,6 +88,22 @@ export default function App() {
           element={
             <RequireAuth>
               <ChildrenPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/parent/quizzes"
+          element={
+            <RequireAuth>
+              <QuizzesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/parent/quizzes/:id"
+          element={
+            <RequireAuth>
+              <QuizEditorPage />
             </RequireAuth>
           }
         />

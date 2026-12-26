@@ -12,6 +12,7 @@ import {
   Users,
   BookOpen,
   BarChart3,
+  Puzzle,
   Timer,
   Settings,
   User,
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils'
 const navItems: DashNavItem[] = [
   { label: 'Overview', icon: BarChart3, active: true, to: '/parent' },
   { label: 'My learners', icon: Users, to: '/parent/children' },
+  { label: 'Quizzes', icon: Puzzle, to: '/parent/quizzes' },
   { label: 'Reports', icon: TrendingUp, comingSoon: true },
   { label: 'Profile', icon: User, to: '/parent/profile' },
   { label: 'Time limits', icon: Timer, comingSoon: true },

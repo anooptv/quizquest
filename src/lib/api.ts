@@ -114,7 +114,7 @@ export function refreshSession(): Promise<SessionPayload | null> {
 }
 
 interface ApiInit {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
 }
 
@@ -178,6 +178,154 @@ export const authApi = {
       // Network errors on logout are harmless — the cookie dies with the server anyway.
     }
   },
+}
+
+/* ------------------------------- quiz types ------------------------------- */
+
+export interface QuizThemeQuestion {
+  question: string
+  choices: string[]
+  answerIndex: number
+  points: number
+}
+
+export interface QuizTheme {
+  id: number
+  key: string
+  name: string
+  tagline: string
+  icon: string
+  tone: string
+  sort: number
+  questions: QuizThemeQuestion[]
+}
+
+export type QuizStatus = 'draft' | 'published' | 'archived'
+
+export interface QuizListItem {
+  id: number
+  title: string
+  description: string
+  status: QuizStatus
+  time_limit_sec: number
+  pass_percent: number
+  created_at: string
+  updated_at: string
+  theme_key: string | null
+  theme_name: string | null
+  theme_icon: string | null
+  question_count: number
+  assigned_count: number
+}
+
+export interface QuizSettings {
+  id: number
+  title: string
+  description: string
+  status: QuizStatus
+  timeLimitSec: number
+  shuffleQuestions: boolean
+  shuffleChoices: boolean
+  passPercent: number
+  allowRetake: boolean
+  themeId: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface QuizQuestion {
+  id?: number
+  position?: number
+  question: string
+  choices: string[]
+  answerIndex: number
+  points: number
+  timeSec: number | null
+}
+
+export interface QuizEditorPayload {
+  quiz: QuizSettings
+  questions: QuizQuestion[]
+  assignments: number[]
+}
+
+export interface QuizCreateInput {
+  source: 'blank' | 'template'
+  themeKey?: string
+  title: string
+  description?: string
+  timeLimitSec?: number
+  shuffleQuestions?: boolean
+  shuffleChoices?: boolean
+  passPercent?: number
+  allowRetake?: boolean
+  status?: QuizStatus
+}
+
+export interface QuizCsvResult {
+  dryRun?: boolean
+  imported?: number
+  importable?: number
+  total: number
+  issues: { line: number; message: string }[]
+}
+
+export interface QuizAttempt {
+  id: number
+  childId: number
+  childName: string | null
+  childAvatar: string | null
+  childColor: string | null
+  startedAt: string
+  submittedAt: string | null
+  durationSec: number | null
+  correct: number
+  total: number
+  scorePercent: number
+  xpEarned: number
+  timedOut: boolean
+}
+
+export interface QuizAttemptsPayload {
+  attempts: QuizAttempt[]
+  notStarted: { childId: number; name: string; avatar: string; color: string }[]
+}
+
+export const themesApi = {
+  list: () => apiFetch<{ themes: QuizTheme[] }>('/api/themes'),
+}
+
+export const quizzesApi = {
+  list: () => apiFetch<{ quizzes: QuizListItem[] }>('/api/quizzes'),
+  create: (input: QuizCreateInput) =>
+    apiFetch<{ quiz: QuizSettings; questionCount: number }>('/api/quizzes', { method: 'POST', body: input }),
+  get: (id: number) => apiFetch<QuizEditorPayload>(`/api/quizzes/${id}`),
+  update: (
+    id: number,
+    input: Partial<{
+      title: string
+      description: string
+      timeLimitSec: number
+      shuffleQuestions: boolean
+      shuffleChoices: boolean
+      passPercent: number
+      allowRetake: boolean
+      status: QuizStatus
+    }>,
+  ) => apiFetch<{ quiz: QuizSettings }>(`/api/quizzes/${id}`, { method: 'PATCH', body: input }),
+  remove: (id: number) => apiFetch<{ ok: true }>(`/api/quizzes/${id}`, { method: 'DELETE' }),
+  saveQuestions: (id: number, questions: QuizQuestion[]) =>
+    apiFetch<{ count: number }>(`/api/quizzes/${id}/questions`, { method: 'PUT', body: { questions } }),
+  addQuestion: (id: number, question: Omit<QuizQuestion, 'id' | 'position'>) =>
+    apiFetch<{ id: number }>(`/api/quizzes/${id}/questions`, { method: 'POST', body: question }),
+  deleteQuestion: (id: number, questionId: number) =>
+    apiFetch<{ ok: true }>(`/api/quizzes/${id}/questions?qid=${questionId}`, { method: 'DELETE' }),
+  importCsv: (id: number, csv: string, dryRun = false) =>
+    apiFetch<QuizCsvResult>(`/api/quizzes/${id}/import`, { method: 'POST', body: { csv, dryRun } }),
+  assign: (id: number, childIds: number[]) =>
+    apiFetch<{ assigned: number[] }>(`/api/quizzes/${id}/assign`, { method: 'POST', body: { childIds } }),
+  attempts: (id: number, childId?: number) =>
+    apiFetch<QuizAttemptsPayload>(`/api/quizzes/${id}/attempts${childId ? `?childId=${childId}` : ''}`),
 }
 
 export const childrenApi = {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { BarChart3, Pencil, Plus, Settings, Timer, TrendingUp, Trash2, User, Users } from 'lucide-react'
+import { BarChart3, Pencil, Plus, Puzzle, Settings, Timer, TrendingUp, Trash2, User, Users } from 'lucide-react'
 import DashboardShell, { type DashNavItem } from '@/components/dashboard/DashboardShell'
 import Avatar, { asAvatarTone, type AvatarTone } from '@/components/ui/Avatar'
 import Badge from '@/components/ui/Badge'
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 const navItems: DashNavItem[] = [
   { label: 'Overview', icon: BarChart3, to: '/parent' },
   { label: 'My learners', icon: Users, active: true, to: '/parent/children' },
+  { label: 'Quizzes', icon: Puzzle, to: '/parent/quizzes' },
   { label: 'Reports', icon: TrendingUp, comingSoon: true },
   { label: 'Profile', icon: User, to: '/parent/profile' },
   { label: 'Time limits', icon: Timer, comingSoon: true },

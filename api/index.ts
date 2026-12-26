@@ -29,6 +29,10 @@ import childProgress from '../server/children/[id]/progress.js'
 import playMe from '../server/play/me.js'
 import playGames from '../server/play/games.js'
 import playAvatar from '../server/play/avatar.js'
+import playStart from '../server/play/start.js'
+import playAnswer from '../server/play/answer.js'
+import playFinish from '../server/play/finish.js'
+import playAttempt from '../server/play/attempt.js'
 
 /**
  * The whole API ships as ONE serverless function.
@@ -73,6 +77,11 @@ const routes: Route[] = [
   { pattern: /^\/api\/play\/me$/, handler: playMe },
   { pattern: /^\/api\/play\/games$/, handler: playGames },
   { pattern: /^\/api\/play\/avatar$/, handler: playAvatar },
+  // Game engine — the specific sub-paths MUST precede /attempts/:id.
+  { pattern: /^\/api\/play\/quizzes\/([^/]+)\/start$/, handler: playStart },
+  { pattern: /^\/api\/play\/attempts\/([^/]+)\/answer$/, handler: playAnswer },
+  { pattern: /^\/api\/play\/attempts\/([^/]+)\/finish$/, handler: playFinish },
+  { pattern: /^\/api\/play\/attempts\/([^/]+)$/, handler: playAttempt },
   { pattern: /^\/api\/admin\/users$/, handler: adminUsers },
   { pattern: /^\/api\/admin\/users\/([^/]+)$/, handler: adminUserById },
   { pattern: /^\/api\/admin\/children$/, handler: adminChildren },

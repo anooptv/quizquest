@@ -1048,6 +1048,55 @@ export default function QuizEditorPage() {
                 </ul>
               </Card>
             )}
+
+            {/* Per-question accuracy drill-in (DESIGN §2.5) */}
+            {attempts && attempts.questionStats.length > 0 && (
+              <Card>
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-bold uppercase tracking-wide text-subtle">
+                    Question accuracy
+                  </h4>
+                  <span className="text-xs font-semibold text-subtle">hardest first</span>
+                </div>
+                <ul className="mt-3 space-y-2.5">
+                  {[...attempts.questionStats]
+                    .sort((a, b) => a.percent - b.percent)
+                    .map((q) => (
+                      <li key={q.questionId} className="flex items-center gap-3">
+                        <span
+                          className={cn(
+                            'min-w-0 flex-1 truncate text-sm font-medium',
+                            q.percent < 60 ? 'text-danger-400' : 'text-fg',
+                          )}
+                          title={q.question}
+                        >
+                          {q.question}
+                        </span>
+                        <span className="hidden h-2 w-32 overflow-hidden rounded-full bg-raised sm:block">
+                          <span
+                            className={cn(
+                              'block h-full rounded-full',
+                              q.percent >= 80
+                                ? 'bg-mint-400'
+                                : q.percent >= 60
+                                  ? 'bg-gold-400'
+                                  : 'bg-danger-500',
+                            )}
+                            style={{ width: `${q.percent}%` }}
+                          />
+                        </span>
+                        <span className="w-20 shrink-0 text-right text-xs font-bold tabular text-muted">
+                          {q.correct}/{q.total} · {q.percent}%
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+                <p className="mt-3 text-xs text-subtle">
+                  Red questions are the ones to re-teach — try editing the quiz or assigning a
+                  practice round.
+                </p>
+              </Card>
+            )}
           </div>
         )}
       </div>

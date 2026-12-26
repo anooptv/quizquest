@@ -169,6 +169,69 @@
   }
 }
 
+/* Kid arcade: wrong-answer shake (game screen) */
+@keyframes tile-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+/* Kid arcade: floaty "+10 XP" after a correct answer */
+@keyframes float-up {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-52px);
+    opacity: 0;
+  }
+}
+
+/* Kid arcade: results-screen star spin-in */
+@keyframes star-pop {
+  0% {
+    transform: scale(0) rotate(-140deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.25) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* Kid arcade: confetti burst on the results screen */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(720deg);
+    opacity: 0.7;
+  }
+}
+
 /* Respect users who prefer reduced motion — a11y requirement. */
 @media (prefers-reduced-motion: reduce) {
   html {

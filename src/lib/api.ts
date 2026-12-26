@@ -294,6 +294,14 @@ export interface QuizAttempt {
 export interface QuizAttemptsPayload {
   attempts: QuizAttempt[]
   notStarted: { childId: number; name: string; avatar: string; color: string }[]
+  /** Per-question accuracy across submitted attempts (parent drill-in). */
+  questionStats: {
+    questionId: number
+    question: string
+    correct: number
+    total: number
+    percent: number
+  }[]
 }
 
 export const themesApi = {
@@ -404,6 +412,84 @@ export interface PlayMe {
   child: PublicChild
   stats: { quizzesPlayed: number; avgPercent: number; bestPercent: number }
   badges: { key: string; earnedAt: string }[]
+}
+
+/* --------------------------- game engine (Phase 2d) --------------------------- */
+
+export interface PlayQuestion {
+  id: number
+  question: string
+  /** Choices already in THIS session's play order — correct one unknown. */
+  choices: string[]
+  points: number
+  timeSec: number | null
+}
+
+export interface PlayStartPayload {
+  attemptId: number
+  quiz: {
+    id: number
+    title: string
+    timeLimitSec: number
+    passPercent: number
+    shuffleQuestions: boolean
+    shuffleChoices: boolean
+  }
+  questions: PlayQuestion[]
+  startedAt: string
+  serverNow: number
+}
+
+export interface PlayAnswerFeedback {
+  expired: boolean
+  correct?: boolean
+  correctChoiceIndex?: number
+  earnedPoints?: number
+  combo?: number
+  answered?: number
+  correctSoFar?: number
+  timedOut?: boolean
+}
+
+export interface PlayResult {
+  correct: number
+  total: number
+  scorePercent: number
+  durationSec: number
+  xpEarned: number
+  coinsEarned: number
+  timedOut: boolean
+  passed: boolean
+  stars: number
+  newBadges: string[]
+}
+
+export interface PlayFinishPayload {
+  result: PlayResult
+  badges: string[]
+  child: { xp: number; coins: number; streak: number }
+  alreadyFinished: boolean
+}
+
+export interface PlayAttemptResult {
+  attempt: {
+    id: number
+    quizId: number
+    quizTitle: string
+    passPercent: number
+    correct: number
+    total: number
+    scorePercent: number
+    durationSec: number
+    xpEarned: number
+    timedOut: boolean
+    submittedAt: string
+    answeredCount: number
+  }
+  stars: number
+  passed: boolean
+  badges: string[]
+  child: { xp: number; coins: number; streak: number }
 }
 
 /**
@@ -537,4 +623,18 @@ export const playApi = {
       method: 'PATCH',
       body: config,
     }),
+  start: (quizId: number) =>
+    childFetch<PlayStartPayload>(`/api/play/quizzes/${quizId}/start`, { method: 'POST', body: {} }),
+  answer: (attemptId: number, input: { questionId: number; choiceIndex: number; ms: number }) =>
+    childFetch<PlayAnswerFeedback>(`/api/play/attempts/${attemptId}/answer`, {
+      method: 'POST',
+      body: input,
+    }),
+  finish: (attemptId: number, timedOut = false) =>
+    childFetch<PlayFinishPayload>(`/api/play/attempts/${attemptId}/finish`, {
+      method: 'POST',
+      body: { timedOut },
+    }),
+  attempt: (attemptId: number) =>
+    childFetch<PlayAttemptResult>(`/api/play/attempts/${attemptId}`),
 }

@@ -17,6 +17,8 @@ import PlayLoginPage from '@/pages/PlayLoginPage'
 import PlayHomePage from '@/pages/play/PlayHomePage'
 import PlayBadgesPage from '@/pages/play/PlayBadgesPage'
 import AvatarPage from '@/pages/play/AvatarPage'
+import QuizGamePage from '@/pages/play/QuizGamePage'
+import ResultsPage from '@/pages/play/ResultsPage'
 import AdminUsersPage from '@/pages/AdminUsersPage'
 import AdminChildrenPage from '@/pages/AdminChildrenPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -154,6 +156,22 @@ export default function App() {
           element={
             <RequireChild>
               <AvatarPage />
+            </RequireChild>
+          }
+        />
+        <Route
+          path="/play/quiz/:id"
+          element={
+            <RequireChild>
+              <QuizGamePage />
+            </RequireChild>
+          }
+        />
+        <Route
+          path="/play/results/:id"
+          element={
+            <RequireChild>
+              <ResultsPage />
             </RequireChild>
           }
         />

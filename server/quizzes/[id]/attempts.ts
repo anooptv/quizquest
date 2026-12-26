@@ -64,6 +64,53 @@ const handler: Handler = async (req, res) => {
     .filter((a) => !attemptedIds.has(a.child_id))
     .map((a) => ({ childId: a.child_id, name: a.name, avatar: a.avatar, color: a.color }))
 
+  /* -------------------- per-question accuracy drill-in -------------------- */
+  // Aggregated server-side from the stored session JSON (unanswered = wrong),
+  // so the parent sees "Learner missed: 7 × 8" style insight (DESIGN §2.5).
+  const submittedRows = await db.all<{ id: number; answers: string }>(
+    `SELECT id, answers FROM quiz_attempts
+     WHERE quiz_id = ? AND submitted_at IS NOT NULL${filterChild ? ' AND child_id = ?' : ''}`,
+    filterChild ? [quiz.id, filterChild] : [quiz.id],
+  )
+  const questionRows = await db.all<{ id: number; question: string; position: number }>(
+    'SELECT id, question, position FROM quiz_questions WHERE quiz_id = ? ORDER BY position ASC, id ASC',
+    [quiz.id],
+  )
+  const accuracy = new Map<number, { correct: number; total: number }>()
+  interface PickSession {
+    order?: unknown
+    picks?: Record<string, { correct?: unknown }>
+  }
+  for (const row of submittedRows) {
+    let session: PickSession
+    try {
+      session = JSON.parse(row.answers) as PickSession
+    } catch {
+      continue
+    }
+    if (!Array.isArray(session.order)) continue
+    for (const rawQid of session.order) {
+      const qid = Number(rawQid)
+      if (!Number.isInteger(qid)) continue
+      const entry = accuracy.get(qid) ?? { correct: 0, total: 0 }
+      entry.total += 1
+      if (session.picks?.[String(qid)]?.correct === true) entry.correct += 1
+      accuracy.set(qid, entry)
+    }
+  }
+  const questionStats = questionRows
+    .filter((q) => (accuracy.get(q.id)?.total ?? 0) > 0)
+    .map((q) => {
+      const a = accuracy.get(q.id) ?? { correct: 0, total: 0 }
+      return {
+        questionId: q.id,
+        question: q.question,
+        correct: a.correct,
+        total: a.total,
+        percent: a.total > 0 ? Math.round((a.correct / a.total) * 100) : 0,
+      }
+    })
+
   sendJson(res, 200, {
     attempts: attempts.map((a) => ({
       id: a.id,
@@ -81,6 +128,7 @@ const handler: Handler = async (req, res) => {
       timedOut: a.timed_out === 1,
     })),
     notStarted,
+    questionStats,
   })
 }
 

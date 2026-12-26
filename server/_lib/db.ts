@@ -134,8 +134,37 @@ CREATE TABLE IF NOT EXISTS children (
   avatar TEXT NOT NULL DEFAULT '🦊',
   color TEXT NOT NULL DEFAULT 'brand',
   grade TEXT,
+  username TEXT,
+  password_enc TEXT,
+  login_enabled INTEGER NOT NULL DEFAULT 0,
+  avatar_editable INTEGER NOT NULL DEFAULT 1,
+  avatar_config TEXT NOT NULL DEFAULT '{}',
+  xp INTEGER NOT NULL DEFAULT 0,
+  coins INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  streak_at TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Kid-side refresh tokens live in their own table (same rotation machinery as
+-- refresh_tokens, but a child id can never collide with — or cascade-delete —
+-- a user session).
+CREATE TABLE IF NOT EXISTS child_refresh_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  rotated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS child_badges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  badge_key TEXT NOT NULL,
+  earned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (child_id, badge_key)
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -223,6 +252,7 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_children_parent ON children(parent_id);
+CREATE INDEX IF NOT EXISTS idx_child_refresh_tokens_child ON child_refresh_tokens(child_id);
 CREATE INDEX IF NOT EXISTS idx_quizzes_parent ON quizzes(parent_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_questions_quiz ON quiz_questions(quiz_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_assignments_child ON quiz_assignments(child_id);
@@ -264,6 +294,39 @@ async function seedQuizContent(db: Db): Promise<void> {
 
 /* --------------------------------- bootstrap --------------------------------- */
 
+/**
+ * Guarded ALTERs for databases created before Phase 2c: SQLite's
+ * `CREATE TABLE IF NOT EXISTS` never adds columns to an existing table, so
+ * each new `children` column is added here only when missing. Fresh databases
+ * get the full CREATE TABLE above and skip every branch.
+ */
+const CHILD_MIGRATIONS: { name: string; ddl: string }[] = [
+  { name: 'username', ddl: 'TEXT' },
+  { name: 'password_enc', ddl: 'TEXT' },
+  { name: 'login_enabled', ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { name: 'avatar_editable', ddl: "INTEGER NOT NULL DEFAULT 1" },
+  { name: 'avatar_config', ddl: "TEXT NOT NULL DEFAULT '{}'" },
+  { name: 'xp', ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { name: 'coins', ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { name: 'streak', ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { name: 'streak_at', ddl: 'TEXT' },
+]
+
+async function migrateChildColumns(db: Db): Promise<void> {
+  const cols = await db.all<{ name: string }>('PRAGMA table_info(children)')
+  if (cols.length === 0) return
+  const have = new Set(cols.map((c) => c.name))
+  for (const col of CHILD_MIGRATIONS) {
+    if (!have.has(col.name)) {
+      await db.run(`ALTER TABLE children ADD COLUMN ${col.name} ${col.ddl}`)
+    }
+  }
+
+  // Created here (not in SCHEMA) because on pre-2c databases the column only
+  // exists after the ALTERs above. NULL-safe: SQLite allows many NULLs.
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_children_username ON children(username)')
+}
+
 let dbPromise: Promise<Db> | null = null
 
 async function createDb(): Promise<Db> {
@@ -271,6 +334,7 @@ async function createDb(): Promise<Db> {
     const client = createClient({ url: env.tursoUrl, authToken: env.tursoToken })
     const db = createTursoDb(client)
     await db.exec(SCHEMA)
+    await migrateChildColumns(db)
     await seedQuizContent(db)
     return db
   }
@@ -282,6 +346,7 @@ async function createDb(): Promise<Db> {
   const filePath = env.sqlitePath || path.join(process.cwd(), 'data', 'dev.db')
   const db = await createSqliteDb(filePath)
   await db.exec(SCHEMA)
+  await migrateChildColumns(db)
   await seedQuizContent(db)
   return db
 }

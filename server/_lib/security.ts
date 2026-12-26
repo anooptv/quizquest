@@ -38,7 +38,7 @@ export function verifyPasswordDummy(password: string): void {
 
 /* ------------------------------- access tokens ------------------------------- */
 
-export type Role = 'parent' | 'superadmin'
+export type Role = 'parent' | 'superadmin' | 'child'
 
 export interface AccessClaims {
   /** Effective user id (the impersonated parent while in a support session). */
@@ -48,6 +48,12 @@ export interface AccessClaims {
   email: string
   /** Admin id when this session is an impersonation ("view as") session. */
   imp?: string
+  /**
+   * `child` marks a kid session (issued by /api/auth/child-login). Guards rely
+   * on this so a child id can never be treated as a user id, and child tokens
+   * are rejected by every parent/admin endpoint.
+   */
+  kind?: 'user' | 'child'
 }
 
 const ACCESS_TOKEN_TTL = '15m'
@@ -57,7 +63,13 @@ function secretKey(): Uint8Array {
 }
 
 export async function signAccessToken(claims: AccessClaims): Promise<string> {
-  return new SignJWT({ role: claims.role, name: claims.name, email: claims.email, imp: claims.imp })
+  return new SignJWT({
+    role: claims.role,
+    name: claims.name,
+    email: claims.email,
+    imp: claims.imp,
+    kind: claims.kind ?? 'user',
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.sub)
     .setIssuedAt()
@@ -72,13 +84,18 @@ export async function verifyAccessToken(token: string): Promise<AccessClaims | n
     const { payload } = await jwtVerify(token, secretKey(), { issuer: 'quizquest', audience: 'quizquest-app' })
     if (!payload.sub) return null
     const role = payload.role
-    if (role !== 'parent' && role !== 'superadmin') return null
+    if (role !== 'parent' && role !== 'superadmin' && role !== 'child') return null
+    const kind = payload.kind === 'child' ? 'child' : 'user'
+    // Defence in depth: role and kind must agree.
+    if (kind === 'child' && role !== 'child') return null
+    if (kind === 'user' && role === 'child') return null
     return {
       sub: payload.sub,
       role,
       name: String(payload.name ?? ''),
       email: String(payload.email ?? ''),
       imp: payload.imp ? String(payload.imp) : undefined,
+      kind,
     }
   } catch {
     return null

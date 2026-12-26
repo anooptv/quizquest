@@ -240,6 +240,18 @@ async function authenticate(req: ApiRequest): Promise<{ claims: AccessClaims } |
     return { error: { status: 401, code: 'auth_required', message: 'Your session is invalid. Sign in again.' } }
   }
 
+  // Kid sessions are valid — but only for /api/play/* (see requireChild).
+  // Every parent/admin endpoint rejects them outright.
+  if (claims.kind === 'child' || claims.role === 'child') {
+    return {
+      error: {
+        status: 403,
+        code: 'child_session',
+        message: 'This is a kid account — parent sign-in required for this page.',
+      },
+    }
+  }
+
   const user = await findUserById(Number(claims.sub))
   if (!user || user.status !== 'active') {
     return { error: { status: 401, code: 'auth_required', message: 'Your account is unavailable.' } }

@@ -21,6 +21,14 @@ import quizQuestions from '../server/quizzes/[id]/questions.js'
 import quizImport from '../server/quizzes/[id]/import.js'
 import quizAssign from '../server/quizzes/[id]/assign.js'
 import quizAttempts from '../server/quizzes/[id]/attempts.js'
+import childLogin from '../server/auth/child-login.js'
+import childLogout from '../server/auth/child-logout.js'
+import childRefresh from '../server/auth/child-refresh.js'
+import childCredentials from '../server/children/[id]/credentials.js'
+import childProgress from '../server/children/[id]/progress.js'
+import playMe from '../server/play/me.js'
+import playGames from '../server/play/games.js'
+import playAvatar from '../server/play/avatar.js'
 
 /**
  * The whole API ships as ONE serverless function.
@@ -54,9 +62,17 @@ const routes: Route[] = [
   { pattern: /^\/api\/auth\/logout$/, handler: logout },
   { pattern: /^\/api\/auth\/refresh$/, handler: refresh },
   { pattern: /^\/api\/auth\/me$/, handler: me },
+  { pattern: /^\/api\/auth\/child-login$/, handler: childLogin },
+  { pattern: /^\/api\/auth\/child-logout$/, handler: childLogout },
+  { pattern: /^\/api\/auth\/child-refresh$/, handler: childRefresh },
   { pattern: /^\/api\/profile$/, handler: profile },
   { pattern: /^\/api\/children$/, handler: listChildren },
+  { pattern: /^\/api\/children\/([^/]+)\/credentials$/, handler: childCredentials },
+  { pattern: /^\/api\/children\/([^/]+)\/progress$/, handler: childProgress },
   { pattern: /^\/api\/children\/([^/]+)$/, handler: childById },
+  { pattern: /^\/api\/play\/me$/, handler: playMe },
+  { pattern: /^\/api\/play\/games$/, handler: playGames },
+  { pattern: /^\/api\/play\/avatar$/, handler: playAvatar },
   { pattern: /^\/api\/admin\/users$/, handler: adminUsers },
   { pattern: /^\/api\/admin\/users\/([^/]+)$/, handler: adminUserById },
   { pattern: /^\/api\/admin\/children$/, handler: adminChildren },

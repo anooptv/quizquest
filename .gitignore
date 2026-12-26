@@ -35,5 +35,12 @@ data/
 # TypeScript
 *.local
 
+# Emitted JS next to sources — sources are TS and tsc runs with noEmit;
+# a `tsc -b --noEmit false` mistake must never land in the repo again.
+/api/**/*.js
+/server/**/*.js
+/src/**/*.js
+/vite.config.js
+
 .vercel
 .env*
